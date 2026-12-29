@@ -1,0 +1,196 @@
+use super::backend::*;
+use super::job::*;
+use super::*;
+use std::sync::atomic::AtomicUsize;
+use tokio::sync::Notify;
+
+/// A backend that runs until released (or cancelled) and tracks concurrency.
+struct Fake {
+    release: Arc<Notify>,
+    live: Arc<AtomicUsize>,
+    peak: Arc<AtomicUsize>,
+    fail: bool,
+}
+
+impl Fake {
+    fn new(fail: bool) -> (Arc<Self>, Arc<Notify>, Arc<AtomicUsize>) {
+        let release = Arc::new(Notify::new());
+        let peak = Arc::new(AtomicUsize::new(0));
+        (Arc::new(Fake { release: release.clone(), live: Arc::new(AtomicUsize::new(0)), peak: peak.clone(), fail }), release, peak)
+    }
+}
+
+impl Backend for Fake {
+    fn run(&self, _job: Job, up: mpsc::UnboundedSender<Update>, mut ctl: mpsc::UnboundedReceiver<Ctl>) -> BoxFut<Result<(), RunError>> {
+        let (release, live, peak, fail) = (self.release.clone(), self.live.clone(), self.peak.clone(), self.fail);
+        Box::pin(async move {
+            let now = live.fetch_add(1, Ordering::SeqCst) + 1;
+            peak.fetch_max(now, Ordering::SeqCst);
+            let _ = up.send(Update::Progress(progress::Progress { percent: 42.0, speed_bps: 1000, eta_s: Some(3) }));
+            let r = loop {
+                tokio::select! {
+                    _ = release.notified() => break if fail { Err(RunError::Failed("boom".into())) } else { Ok(()) },
+                    c = ctl.recv() => if c == Some(Ctl::Cancel) { break Err(RunError::Cancelled) },
+                }
+            };
+            live.fetch_sub(1, Ordering::SeqCst);
+            r
+        })
+    }
+}
+
+fn req(dest: &std::path::Path, n: u32) -> JobRequest {
+    JobRequest { title: format!("t{n}"), url: format!("https://www.youtube.com/watch?v=dQw4w9Wg{n:03}"), dest: dest.to_path_buf() }
+}
+
+async fn settle() {
+    tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+}
+
+fn count(e: &Engine, f: impl Fn(&JobState) -> bool) -> usize {
+    e.snapshot().iter().filter(|j| f(&j.state)).count()
+}
+
+#[tokio::test]
+async fn runs_up_to_cap_concurrently() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _rel, peak) = Fake::new(false);
+    let e = Engine::new(3, b);
+    for n in 0..6 {
+        e.enqueue(req(dir.path(), n)).unwrap();
+    }
+    settle().await;
+    assert_eq!(count(&e, |s| *s == JobState::Running), 3);
+    assert_eq!(count(&e, |s| *s == JobState::Queued), 3);
+    assert_eq!(peak.load(Ordering::SeqCst), 3);
+}
+
+#[tokio::test]
+async fn queued_job_starts_when_slot_frees() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, rel, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    e.enqueue(req(dir.path(), 0)).unwrap();
+    e.enqueue(req(dir.path(), 1)).unwrap();
+    settle().await;
+    assert_eq!(count(&e, |s| *s == JobState::Queued), 1);
+    rel.notify_one();
+    settle().await;
+    assert_eq!(count(&e, |s| *s == JobState::Done), 1);
+    assert_eq!(count(&e, |s| *s == JobState::Running), 1);
+}
+
+#[tokio::test]
+async fn progress_reaches_the_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    e.enqueue(req(dir.path(), 0)).unwrap();
+    settle().await;
+    let j = &e.snapshot()[0];
+    assert_eq!((j.percent, j.speed_bps, j.eta_s), (42.0, 1000, Some(3)));
+}
+
+#[tokio::test]
+async fn cancel_kills_running_job_and_frees_slot() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    let a = e.enqueue(req(dir.path(), 0)).unwrap();
+    e.enqueue(req(dir.path(), 1)).unwrap();
+    settle().await;
+    e.cancel(a);
+    settle().await;
+    assert_eq!(e.snapshot()[0].state, JobState::Cancelled);
+    assert_eq!(e.snapshot()[1].state, JobState::Running);
+}
+
+#[tokio::test]
+async fn retry_requeues_failed_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, rel, _) = Fake::new(true);
+    let e = Engine::new(1, b);
+    let a = e.enqueue(req(dir.path(), 0)).unwrap();
+    settle().await;
+    rel.notify_one();
+    settle().await;
+    assert_eq!(e.snapshot()[0].state, JobState::Failed("boom".into()));
+    e.retry(a);
+    settle().await;
+    assert_eq!(e.snapshot()[0].state, JobState::Running);
+}
+
+#[tokio::test]
+async fn pause_frees_a_slot_for_the_next_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    let a = e.enqueue(req(dir.path(), 0)).unwrap();
+    e.enqueue(req(dir.path(), 1)).unwrap();
+    settle().await;
+    e.pause(a);
+    settle().await;
+    assert_eq!(e.snapshot()[0].state, JobState::Paused);
+    assert_eq!(e.snapshot()[1].state, JobState::Running);
+}
+
+#[tokio::test]
+async fn refuses_bad_destination_and_bad_url() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    let file = dir.path().join("afile");
+    std::fs::write(&file, b"x").unwrap();
+    assert!(matches!(e.enqueue(req(&file, 0)), Err(EnqueueError::BadDest(_))));
+    assert!(matches!(e.enqueue(req(std::path::Path::new("relative/dir"), 0)), Err(EnqueueError::BadDest(_))));
+    let mut ro = req(dir.path(), 1);
+    ro.url = "https://github.com/example/repo.git".into();
+    assert_eq!(e.enqueue(ro), Err(EnqueueError::BadUrl));
+    assert!(e.snapshot().is_empty());
+}
+
+#[tokio::test]
+async fn refuses_unwritable_destination() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let ro = dir.path().join("ro");
+    std::fs::create_dir(&ro).unwrap();
+    std::fs::set_permissions(&ro, std::fs::Permissions::from_mode(0o500)).unwrap();
+    if unsafe { libc::geteuid() } != 0 {
+        assert!(validate_dest(&ro).is_err());
+    }
+    std::fs::set_permissions(&ro, std::fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+#[tokio::test]
+async fn restore_requeues_interrupted_jobs_and_keeps_ids_unique() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    let a = e.enqueue(req(dir.path(), 0)).unwrap();
+    settle().await;
+    let saved = e.snapshot();
+    let (b2, _, _) = Fake::new(false);
+    let e2 = Engine::new(1, b2);
+    e2.restore(saved);
+    let fresh = e2.enqueue(req(dir.path(), 1)).unwrap();
+    assert_ne!(a, fresh);
+    settle().await;
+    assert_eq!(e2.snapshot()[0].state, JobState::Running);
+}
+
+#[test]
+fn output_template_escapes_percent_in_destination() {
+    assert_eq!(output_template(std::path::Path::new("/a/50%/b")), "/a/50%%/b/%(title).150B [%(id)s].%(ext)s");
+}
+
+#[test]
+fn args_end_with_double_dash_then_url() {
+    let j = Job {
+        id: JobId(1), title: "t".into(), url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".into(), dest: "/d".into(),
+        state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None,
+    };
+    let a = args_for(&j);
+    assert_eq!(a[a.len() - 2], "--");
+    assert!(a.contains(&"--progress".to_string()));
+}
