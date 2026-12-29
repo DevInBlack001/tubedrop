@@ -38,6 +38,24 @@ pub struct Engine {
 
 pub const MAX_JOBS: usize = 2000;
 
+/// "Some Title [dQw4w9WgXcQ].mp4" -> "Some Title". Used when a job still shows its URL.
+pub fn title_from_file(path: &std::path::Path) -> Option<String> {
+    let stem = path.file_stem()?.to_string_lossy();
+    if stem.starts_with('[') && stem.ends_with(']') {
+        return None;
+    }
+    let stem = match stem.rfind(" [") {
+        Some(i) if stem.ends_with(']') => &stem[..i],
+        _ => &stem,
+    };
+    let t = crate::meta::clean_title(stem);
+    (!t.is_empty()).then_some(t)
+}
+
+fn needs_name(job: &Job) -> bool {
+    job.title.is_empty() || job.title == job.url
+}
+
 impl Engine {
     pub fn new(cap: usize, backend: Arc<dyn Backend>) -> Self {
         let (events, _) = broadcast::channel(1024);
@@ -70,6 +88,11 @@ impl Engine {
         {
             let mut slots = self.inner.slots.lock().unwrap();
             for mut j in jobs.into_iter().take(MAX_JOBS) {
+                if needs_name(&j) {
+                    if let Some(t) = j.file.as_deref().and_then(title_from_file) {
+                        j.title = t;
+                    }
+                }
                 if matches!(j.state, JobState::Running | JobState::Paused) {
                     j.state = JobState::Queued;
                 }
@@ -228,7 +251,19 @@ impl Engine {
                                     s.job.eta_s = p.eta_s;
                                 }
                             }
-                            Update::File(f) => s.job.file = Some(f),
+                            Update::File(f) => {
+                                if needs_name(&s.job) {
+                                    if let Some(t) = title_from_file(&f) {
+                                        s.job.title = t;
+                                    }
+                                }
+                                s.job.file = Some(f);
+                            }
+                            Update::Title(t) => {
+                                if needs_name(&s.job) {
+                                    s.job.title = t;
+                                }
+                            }
                         });
                     }
                 })

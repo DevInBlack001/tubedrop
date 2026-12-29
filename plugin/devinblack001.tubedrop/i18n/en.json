@@ -1,0 +1,12 @@
+{
+  "tooltip.idle": "tubedrop: no active downloads",
+  "tooltip.active": { "one": "tubedrop: %1 active download", "other": "tubedrop: %1 active downloads" },
+  "tooltip.missing": "tubedrop is not installed or not found",
+  "popup.title": "Downloads",
+  "popup.empty": "No active downloads",
+  "popup.missing": "tubedrop was not found. Run its install script or set TUBEDROP_BIN.",
+  "popup.more": "+ %1 more in tubedrop",
+  "state.paused": "paused",
+  "state.queued": "queued",
+  "action.open": "Open tubedrop"
+}

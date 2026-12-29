@@ -31,6 +31,7 @@ pub enum Cmd {
     Fetch { seq: u64, target: YtTarget },
     Thumb { seq: u64, url: String },
     Queue(Vec<JobRequest>),
+    HandOff(Vec<JobRequest>),
     Daemon(Request),
     OpenFolder(PathBuf),
     PickDir(PathBuf),
@@ -68,6 +69,8 @@ pub struct App {
     pub cursor: usize,
     pub fetch_seq: u64,
     pub can_pick_dir: bool,
+    /// A detected download manager (Free Download Manager), if any.
+    pub manager: Option<PathBuf>,
     pub quit: bool,
     pub tick: usize,
 }
@@ -95,9 +98,9 @@ pub fn bookmarks() -> Vec<PathBuf> {
 }
 
 impl App {
-    pub fn new(cfg: Config, can_pick_dir: bool) -> Self {
+    pub fn new(cfg: Config, can_pick_dir: bool, manager: Option<PathBuf>) -> Self {
         let dest = cfg.dest();
-        App { jobs: Vec::new(), mode: Mode::Jobs, dest, cfg, notice: None, cursor: 0, fetch_seq: 0, can_pick_dir, quit: false, tick: 0 }
+        App { jobs: Vec::new(), mode: Mode::Jobs, dest, cfg, notice: None, cursor: 0, fetch_seq: 0, can_pick_dir, manager, quit: false, tick: 0 }
     }
 
     pub fn say(&mut self, text: impl Into<String>, error: bool) {
@@ -262,6 +265,15 @@ impl App {
             KeyCode::Char('v') => return vec![Cmd::ReadClipboard],
             KeyCode::Char('s') => return vec![Cmd::Suggestions],
             KeyCode::Char('?') => self.mode = Mode::Help,
+            KeyCode::Char('m') => {
+                if self.manager.is_some() {
+                    self.cfg.use_download_manager = !self.cfg.use_download_manager;
+                    let on = self.cfg.use_download_manager;
+                    self.say(if on { "new downloads go to Free Download Manager" } else { "new downloads use the built-in downloader" }, false);
+                    return vec![Cmd::SaveConfig(self.cfg.clone())];
+                }
+                self.say("no download manager found (Free Download Manager is not installed)", true);
+            }
             KeyCode::Char('j') | KeyCode::Down => self.cursor = (self.cursor + 1).min(self.jobs.len().saturating_sub(1)),
             KeyCode::Char('k') | KeyCode::Up => self.cursor = self.cursor.saturating_sub(1),
             KeyCode::Char(' ') => match sel {
@@ -475,7 +487,8 @@ impl App {
     fn queue(&mut self, reqs: Vec<JobRequest>) -> Vec<Cmd> {
         self.mode = Mode::Jobs;
         self.cfg.last_dest = Some(self.dest.clone());
-        vec![Cmd::Queue(reqs), Cmd::SaveConfig(self.cfg.clone())]
+        let first = if self.manager.is_some() && self.cfg.use_download_manager { Cmd::HandOff(reqs) } else { Cmd::Queue(reqs) };
+        vec![first, Cmd::SaveConfig(self.cfg.clone())]
     }
 
     #[allow(dead_code)]

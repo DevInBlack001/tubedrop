@@ -22,6 +22,8 @@ pub enum Request {
     Retry { id: JobId },
     ClearFinished,
     SetCap { cap: usize },
+    /// Save the queue and exit; unfinished jobs resume as queued next time.
+    Shutdown,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

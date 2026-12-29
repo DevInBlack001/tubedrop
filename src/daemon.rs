@@ -52,6 +52,8 @@ pub async fn run() -> Result<(), String> {
 
 pub async fn serve(listener: UnixListener, engine: Engine, state: Option<PathBuf>, idle_exit: Duration) {
     let conns = Arc::new(AtomicUsize::new(0));
+    let stop = Arc::new(tokio::sync::Notify::new());
+    let state_path = state.clone();
 
     if let Some(path) = state {
         let engine = engine.clone();
@@ -80,12 +82,18 @@ pub async fn serve(listener: UnixListener, engine: Engine, state: Option<PathBuf
         tokio::select! {
             a = listener.accept() => {
                 let Ok((stream, _)) = a else { continue };
-                let (engine, conns) = (engine.clone(), conns.clone());
+                let (engine, conns, stop) = (engine.clone(), conns.clone(), stop.clone());
                 conns.fetch_add(1, Ordering::SeqCst);
                 tokio::spawn(async move {
-                    handle(stream, engine).await;
+                    handle(stream, engine, stop).await;
                     conns.fetch_sub(1, Ordering::SeqCst);
                 });
+            }
+            _ = stop.notified() => {
+                if let Some(p) = &state_path {
+                    let _ = crate::state::save_jobs(p, &engine.snapshot());
+                }
+                break;
             }
             _ = check.tick() => {
                 let busy = conns.load(Ordering::SeqCst) > 0 || engine.snapshot().iter().any(|j| j.state.is_active());
@@ -105,7 +113,7 @@ async fn send(w: &mut tokio::net::unix::OwnedWriteHalf, r: &Response) -> bool {
     w.write_all(&line).await.is_ok()
 }
 
-async fn handle(stream: UnixStream, engine: Engine) {
+async fn handle(stream: UnixStream, engine: Engine, stop: Arc<tokio::sync::Notify>) {
     let (rd, mut wr) = stream.into_split();
     let mut rd = BufReader::new(rd).take(MAX_LINE as u64);
     loop {
@@ -175,6 +183,11 @@ async fn handle(stream: UnixStream, engine: Engine) {
             Request::ClearFinished => {
                 engine.clear_finished();
                 Response::Ok { id: None }
+            }
+            Request::Shutdown => {
+                let _ = send(&mut wr, &Response::Ok { id: None }).await;
+                stop.notify_one();
+                return;
             }
             Request::SetCap { cap } => {
                 engine.set_cap(cap);
@@ -289,6 +302,21 @@ mod tests {
         let e2 = Engine::new(1, Arc::new(Idle));
         e2.restore(crate::state::load_jobs(&state));
         assert_eq!(e2.snapshot().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn shutdown_saves_the_queue_and_ends_the_daemon() {
+        let d = tempfile::tempdir().unwrap();
+        let sock = d.path().join("t.sock");
+        let state = d.path().join("jobs.json");
+        let engine = Engine::new(1, Arc::new(Idle));
+        engine.enqueue(crate::engine::job::JobRequest { title: "t".into(), url: "https://youtu.be/dQw4w9WgXcQ".into(), dest: d.path().to_path_buf() }).unwrap();
+        let l = bind(&sock).unwrap();
+        let task = tokio::spawn(serve(l, engine, Some(state.clone()), Duration::from_secs(600)));
+        let s2 = sock.clone();
+        tokio::task::spawn_blocking(move || client::call_at(&s2, &Request::Shutdown).unwrap()).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(5), task).await.expect("daemon stops").unwrap();
+        assert_eq!(crate::state::load_jobs(&state).len(), 1);
     }
 
     #[test]

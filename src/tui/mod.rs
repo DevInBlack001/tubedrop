@@ -139,6 +139,15 @@ fn exec(cmds: Vec<Cmd>, rt: &tokio::runtime::Runtime, tx: &Sender<Msg>, term: &m
                     }
                 });
             }
+            Cmd::HandOff(reqs) => {
+                let Some(mgr) = app.manager.clone() else { continue };
+                let tx = tx.clone();
+                std::thread::spawn(move || {
+                    let bad = reqs.iter().filter(|r| crate::detect::hand_off(&mgr, &r.url).is_err()).count();
+                    let msg = if bad == 0 { format!("sent {} to the download manager", reqs.len()) } else { format!("{bad} could not be sent to the download manager") };
+                    let _ = tx.send(Msg::Notice(msg, bad > 0));
+                });
+            }
             Cmd::Daemon(req) => {
                 let tx = tx.clone();
                 std::thread::spawn(move || {
@@ -168,20 +177,24 @@ fn exec(cmds: Vec<Cmd>, rt: &tokio::runtime::Runtime, tx: &Sender<Msg>, term: &m
             Cmd::ReadClipboard => {
                 let tx = tx.clone();
                 std::thread::spawn(move || {
-                    let Some(wl) = crate::meta::find_tool("wl-paste") else {
-                        let _ = tx.send(Msg::Notice("wl-paste is not installed; paste into the window instead".into(), true));
-                        return;
-                    };
-                    let out = std::process::Command::new(wl).args(["--no-newline", "--type", "text/plain"]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
-                    match out {
-                        Ok(o) if o.status.success() => {
-                            let text: String = String::from_utf8_lossy(&o.stdout).chars().take(4096).collect();
-                            let _ = tx.send(Msg::Clipboard(text));
-                        }
-                        _ => {
-                            let _ = tx.send(Msg::Notice("the clipboard has no text".into(), true));
+                    // Wayland first, then the two common X11 tools.
+                    let candidates: [(&str, &[&str]); 3] =
+                        [("wl-paste", &["--no-newline", "--type", "text/plain"]), ("xclip", &["-selection", "clipboard", "-o"]), ("xsel", &["--clipboard", "--output"])];
+                    let mut found_tool = false;
+                    for (name, args) in candidates {
+                        let Some(bin) = crate::meta::find_tool(name) else { continue };
+                        found_tool = true;
+                        let out = std::process::Command::new(bin).args(args).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
+                        if let Ok(o) = out {
+                            if o.status.success() && !o.stdout.is_empty() {
+                                let text: String = String::from_utf8_lossy(&o.stdout).chars().take(4096).collect();
+                                let _ = tx.send(Msg::Clipboard(text));
+                                return;
+                            }
                         }
                     }
+                    let msg = if found_tool { "the clipboard has no text" } else { "install wl-clipboard, xclip or xsel, or paste into the window" };
+                    let _ = tx.send(Msg::Notice(msg.into(), true));
                 });
             }
             Cmd::Suggestions => {
@@ -192,13 +205,12 @@ fn exec(cmds: Vec<Cmd>, rt: &tokio::runtime::Runtime, tx: &Sender<Msg>, term: &m
             }
         }
     }
-    let _ = app;
 }
 
 pub fn run() -> io::Result<()> {
     crate::client::ensure_daemon()?;
     let theme = theme::load();
-    let mut app = App::new(crate::config::Config::load(), fim_can_pick());
+    let mut app = App::new(crate::config::Config::load(), fim_can_pick(), crate::detect::detect().path().map(|p| p.to_path_buf()));
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
     let (tx, rx) = channel::<Msg>();
     spawn_subscriber(tx.clone());

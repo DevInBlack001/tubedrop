@@ -15,7 +15,7 @@ fn key(c: KeyCode) -> KeyEvent {
 fn app() -> App {
     let mut cfg = Config::default();
     cfg.last_dest = Some("/tmp/tubedrop-test-dest".into());
-    App::new(cfg, false)
+    App::new(cfg, false, None)
 }
 
 fn screen(app: &App, w: u16, h: u16) -> String {
@@ -261,4 +261,27 @@ fn whole_playlist_is_offered_for_a_video_opened_from_one() {
     a.update(Msg::Meta { seq, result: Ok(video_meta("v")) });
     let cmds = a.on_key(key(KeyCode::Char('l')));
     assert!(matches!(&cmds[0], Cmd::Fetch { target: YtTarget::Playlist { .. }, .. }));
+}
+
+#[test]
+fn queue_goes_to_the_download_manager_only_when_enabled_and_present() {
+    let mut cfg = Config::default();
+    cfg.last_dest = Some("/tmp/tubedrop-test-dest".into());
+    cfg.use_download_manager = true;
+    let mut a = App::new(cfg.clone(), false, Some("/opt/freedownloadmanager/freedownloadmanager".into()));
+    into_preview(&mut a, "Via manager");
+    let cmds = a.on_key(key(KeyCode::Enter));
+    assert!(matches!(cmds[0], Cmd::HandOff(_)));
+    // Enabled but no manager installed: the built-in downloader is used.
+    let mut b = App::new(cfg, false, None);
+    into_preview(&mut b, "Built in");
+    assert!(matches!(b.on_key(key(KeyCode::Enter))[0], Cmd::Queue(_)));
+}
+
+#[test]
+fn m_key_explains_when_no_manager_is_installed() {
+    let mut a = app();
+    let cmds = a.on_key(key(KeyCode::Char('m')));
+    assert!(cmds.is_empty());
+    assert!(a.notice.as_ref().unwrap().error);
 }

@@ -16,6 +16,7 @@ pub enum Ctl {
 pub enum Update {
     Progress(Progress),
     File(PathBuf),
+    Title(String),
 }
 
 pub type BoxFut<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
@@ -55,6 +56,8 @@ pub fn args_for(job: &Job) -> Vec<String> {
         "--continue",
         "--progress-template",
         "download:TD|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print",
+        "before_dl:TDTITLE|%(title)s",
         "--print",
         "after_move:TDFILE|%(filepath)s",
         "-o",
@@ -100,6 +103,7 @@ impl Backend for YtDlpBackend {
                     l = lines.next_line(), if stdout_open => match l {
                         Ok(Some(l)) => match parse_line(&l) {
                             Some(Line::Progress(p)) => { let _ = updates.send(Update::Progress(p)); }
+                            Some(Line::Title(t)) => { let _ = updates.send(Update::Title(t)); }
                             Some(Line::File(f)) => { let _ = updates.send(Update::File(PathBuf::from(f))); }
                             None => {}
                         },

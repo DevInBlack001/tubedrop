@@ -215,3 +215,33 @@ async fn refuses_a_video_already_active_for_the_same_folder() {
     assert_eq!(e.snapshot().iter().find(|j| j.id == a).unwrap().state, JobState::Done);
     assert!(e.enqueue(dup).is_ok());
 }
+
+#[test]
+fn args_ask_yt_dlp_for_the_real_title() {
+    let j = Job {
+        id: JobId(1), title: "t".into(), url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".into(), dest: "/d".into(),
+        state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None,
+    };
+    assert!(args_for(&j).iter().any(|a| a.starts_with("before_dl:TDTITLE|")));
+}
+
+#[test]
+fn title_comes_from_the_finished_file_name() {
+    use std::path::Path;
+    assert_eq!(title_from_file(Path::new("/d/49 - A Fine Title (Seerah) [MzRX_yCt86Q].mp4")).as_deref(), Some("49 - A Fine Title (Seerah)"));
+    assert_eq!(title_from_file(Path::new("/d/No Id Here.webm")).as_deref(), Some("No Id Here"));
+    assert_eq!(title_from_file(Path::new("/d/[dQw4w9WgXcQ].mp4")), None);
+}
+
+#[tokio::test]
+async fn restored_jobs_with_url_titles_get_their_name_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    let url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string();
+    e.restore(vec![Job {
+        id: JobId(9), title: url.clone(), url, dest: dir.path().to_path_buf(), state: JobState::Done, percent: 100.0, speed_bps: 0, eta_s: None,
+        file: Some(dir.path().join("Real Name [dQw4w9WgXcQ].mp4")),
+    }]);
+    assert_eq!(e.snapshot()[0].title, "Real Name");
+}

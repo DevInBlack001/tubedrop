@@ -9,6 +9,7 @@ pub struct Progress {
 pub enum Line {
     Progress(Progress),
     File(String),
+    Title(String),
 }
 
 fn num(s: &str) -> Option<f64> {
@@ -18,6 +19,10 @@ fn num(s: &str) -> Option<f64> {
 
 /// Parse one stdout line produced with the progress templates in `backend`.
 pub fn parse_line(line: &str) -> Option<Line> {
+    if let Some(rest) = line.strip_prefix("TDTITLE|") {
+        let t = crate::meta::clean_title(rest);
+        return (!t.is_empty()).then_some(Line::Title(t));
+    }
     if let Some(rest) = line.strip_prefix("TDFILE|") {
         let p = rest.trim_end();
         return (!p.is_empty() && p.len() <= 4096 && !p.chars().any(|c| c.is_control())).then(|| Line::File(p.to_owned()));
@@ -66,6 +71,13 @@ mod tests {
         let parsed: Vec<_> = text.lines().filter_map(parse_line).collect();
         assert_eq!(parsed.len(), text.lines().count());
         assert!(matches!(parsed.last(), Some(Line::File(p)) if p.ends_with(".mp4")));
+    }
+
+    #[test]
+    fn parses_title_lines_and_strips_controls() {
+        assert_eq!(parse_line("TDTITLE|My Video"), Some(Line::Title("My Video".into())));
+        assert_eq!(parse_line("TDTITLE|A\u{1b}[31mB"), Some(Line::Title("A[31mB".into())));
+        assert_eq!(parse_line("TDTITLE|"), None);
     }
 
     #[test]

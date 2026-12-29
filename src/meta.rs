@@ -115,6 +115,11 @@ pub fn thumb_for(id: &str) -> Option<String> {
     video_url(id).map(|_| format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"))
 }
 
+fn is_executable(p: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+}
+
 pub fn find_tool(name: &str) -> Option<std::path::PathBuf> {
     let var = format!("TUBEDROP_{}", name.to_ascii_uppercase().replace('-', "_"));
     if let Some(p) = std::env::var_os(&var) {
@@ -128,7 +133,11 @@ pub fn find_tool(name: &str) -> Option<std::path::PathBuf> {
         dirs.push(h.join(".local/bin"));
         dirs.push(h.join(".cargo/bin"));
     }
-    dirs.into_iter().map(|d| d.join(name)).find(|p| p.is_file())
+    // Other layouts (NixOS, Homebrew on Linux, /opt): use the absolute entries of $PATH.
+    if let Some(path) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path).filter(|d| d.is_absolute()));
+    }
+    dirs.into_iter().map(|d| d.join(name)).find(|p| is_executable(p))
 }
 
 pub async fn fetch(target: &YtTarget) -> Result<Meta, MetaError> {

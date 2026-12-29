@@ -1,6 +1,7 @@
 mod client;
 mod config;
 mod daemon;
+mod detect;
 mod engine;
 mod meta;
 mod paths;
@@ -18,6 +19,7 @@ Usage:
   tubedrop add URL [DIR]   Queue one video without opening the interface
   tubedrop status [--json] Show the active downloads
   tubedrop daemon          Run the background daemon in the foreground
+  tubedrop stop            Stop the daemon (the queue is saved and resumes later)
   tubedrop --version | --help
 ";
 
@@ -34,18 +36,27 @@ fn main() {
             }
         }
         Some("status") => {
+            use std::io::Write;
             let s = client::status();
+            let mut out = String::new();
             if args.iter().any(|a| a == "--json") {
-                println!("{}", serde_json::to_string(&s).unwrap_or_else(|_| "{\"active\":0,\"jobs\":[]}".into()));
+                out = serde_json::to_string(&s).unwrap_or_else(|_| "{\"active\":0,\"jobs\":[]}".into());
+                out.push('\n');
             } else if s.active == 0 {
-                println!("no active downloads");
+                out.push_str("no active downloads\n");
             } else {
-                println!("{} active", s.active);
+                out.push_str(&format!("{} active\n", s.active));
                 for j in &s.jobs {
-                    println!("{:>5.1}%  {:<7} {}", j.percent, j.state, j.title);
+                    out.push_str(&format!("{:>5.1}%  {:<7} {}\n", j.percent, j.state, j.title));
                 }
             }
+            // A closed pipe (for example `| head`) is not an error worth a panic.
+            let _ = std::io::stdout().write_all(out.as_bytes());
         }
+        Some("stop") => match client::call(&Request::Shutdown) {
+            Ok(_) => println!("daemon stopped"),
+            Err(_) => println!("daemon is not running"),
+        },
         Some("add") => {
             let Some(raw) = args.get(1) else {
                 eprintln!("usage: tubedrop add URL [DIR]");
@@ -67,7 +78,16 @@ fn main() {
                 eprintln!("[tubedrop] {e}");
                 std::process::exit(1);
             }
-            match client::call(&Request::Enqueue { title: target.canonical(), url: target.canonical(), dest }) {
+            // Look the name up so the list shows it; fall back to the link if that fails.
+            let title = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .ok()
+                .and_then(|rt| rt.block_on(meta::fetch(&target)).ok())
+                .map(|m| m.title)
+                .filter(|t| !t.is_empty())
+                .unwrap_or_else(|| target.canonical());
+            match client::call(&Request::Enqueue { title, url: target.canonical(), dest }) {
                 Ok(Response::Ok { id: Some(id) }) => println!("queued job {}", id.0),
                 Ok(Response::Err { msg }) => {
                     eprintln!("[tubedrop] {msg}");

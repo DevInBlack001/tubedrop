@@ -47,7 +47,7 @@ fn tilde(p: &std::path::Path) -> String {
 
 fn bar(pct: f32, width: usize) -> String {
     let filled = ((pct.clamp(0.0, 100.0) / 100.0) * width as f32).round() as usize;
-    format!("{}{}", "█".repeat(filled), "░".repeat(width - filled))
+    format!("{}{}", "━".repeat(filled), "─".repeat(width - filled))
 }
 
 fn centered(area: Rect, w: u16, h: u16) -> Rect {
@@ -90,6 +90,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
         Span::styled(" tubedrop ", Style::default().fg(t.bg).bg(t.accent).add_modifier(Modifier::BOLD)),
         Span::styled(format!("  {} active", app.active_count()), Style::default().fg(t.fg)),
         Span::styled(format!("   save to {}", tilde(&app.dest)), Style::default().fg(t.muted)),
+        Span::styled(if app.manager.is_some() && app.cfg.use_download_manager { "   via Free Download Manager" } else { "" }, Style::default().fg(t.warn)),
     ]);
     f.render_widget(Paragraph::new(header), rows[0]);
 
@@ -100,7 +101,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
         f.render_widget(Paragraph::new(Span::styled(format!(" {}", clip(&n.text, area.width as usize - 2)), Style::default().fg(c))), rows[2]);
     }
     f.render_widget(
-        Paragraph::new(hint(&[("n", "new link"), ("v", "paste clipboard"), ("s", "suggestions"), ("space", "pause"), ("c", "cancel"), ("o", "open"), ("d", "folder"), ("?", "help"), ("q", "quit")], t)),
+        Paragraph::new(hint(&[("n", "new link"), ("v", "paste clipboard"), ("s", "suggestions"), ("space", "pause"), ("c", "cancel"), ("o", "open"), ("d", "folder"), ("m", "manager"), ("?", "help"), ("q", "quit")], t)),
         rows[3],
     );
 
@@ -212,7 +213,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
             f.render_widget(Paragraph::new(hint(&[("enter", "read link"), ("esc", "back")], t)), Rect { y: r.y + r.height - 1, height: 1, ..r });
         }
         Mode::Help => {
-            let r = popup(f, area, 60, 17, "Keys", t);
+            let r = popup(f, area, 60, 18, "Keys", t);
             let rows = [
                 ("paste", "any YouTube link, anywhere"),
                 ("n", "type a link"),
@@ -225,6 +226,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
                 ("x", "clear finished jobs"),
                 ("o", "open the folder"),
                 ("d", "choose the download folder"),
+                ("m", "send new links to Free Download Manager"),
                 ("q", "quit (downloads keep running)"),
                 ("", ""),
                 ("playlist", "space  a  n  i  r (range)  enter"),
