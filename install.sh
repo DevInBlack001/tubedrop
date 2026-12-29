@@ -100,7 +100,7 @@ Comment=TUI YouTube downloader with concurrent downloads and playlists
 Exec="$BIN_DIR/tubedrop"
 Icon=tubedrop
 Terminal=true
-Categories=Network;AudioVideo;
+Categories=Network;FileTransfer;
 DESKTOP
   installed+=("file:$DESKTOP_FILE")
   echo "Installed the launcher entry $DESKTOP_FILE and its icon"
