@@ -11,7 +11,6 @@ A terminal YouTube downloader that runs many downloads at once, handles whole pl
 - **Many downloads at once.** Paste, start, paste, start. All of them download together (default 4 at a time, the rest wait their turn).
 - **Keeps going when you close it.** A small background daemon owns the queue. Quit the interface and the downloads continue; the queue is saved and resumes after a restart.
 - **You choose where files go.** Defaults to your XDG download folder (`~/Downloads`). Change it any time, and optionally browse with [fim](https://github.com/DevInBlack001/tui-file-manager).
-- **Free Download Manager hand-off.** If Free Download Manager is installed, new links can go straight to it.
 - **Bar widget.** An Omarchy shell widget shows the active count and lists up to 10 downloads.
 
 ![Playlist checklist with range selection](assets/playlist.png)
@@ -62,7 +61,6 @@ Run `tubedrop`, then paste a YouTube link anywhere in the window (or press `n` t
 | `c` / `r` / `x` | cancel / retry / clear finished |
 | `o` | open the download folder in your file manager (`xdg-open`) |
 | `d` | choose the download folder |
-| `m` | send new links to Free Download Manager (when found) |
 | `?` / `q` | help / quit (downloads keep running) |
 
 In the preview, `enter` downloads, `d` changes the folder, and for a video opened from a playlist `l` loads the whole playlist.
@@ -85,14 +83,10 @@ tubedrop doctor            # tools, daemon and bar widget status
 `~/.config/tubedrop/config.json` (created on first change):
 
 ```json
-{ "concurrency": 4, "default_dest": null, "last_dest": null, "use_download_manager": false }
+{ "concurrency": 4, "default_dest": null, "last_dest": null }
 ```
 
-Environment overrides: `TUBEDROP_SOCKET`, `TUBEDROP_STATE_DIR`, `TUBEDROP_CONFIG_DIR`, `TUBEDROP_THEME_FILE`, `TUBEDROP_CLIPBOARD_HISTORY`, `TUBEDROP_FDM` (path to the manager binary), `TUBEDROP_YT_DLP`, `TUBEDROP_CURL` (tool paths), and for the widget `TUBEDROP_BIN` and `TUBEDROP_TERMINAL`.
-
-## Free Download Manager
-
-Detection looks for Free Download Manager's own `freedownloadmanager` binary (and `/opt/freedownloadmanager`). A bare `fdm` on `PATH` is the unrelated mail tool and is never used. The hand-off passes each link to the manager as its argument and lets the manager pick its own save folder. This path has not been verified against a real FDM install yet; if you try it, please report how it behaves.
+Environment overrides: `TUBEDROP_SOCKET`, `TUBEDROP_STATE_DIR`, `TUBEDROP_CONFIG_DIR`, `TUBEDROP_THEME_FILE`, `TUBEDROP_CLIPBOARD_HISTORY`, `TUBEDROP_YT_DLP`, `TUBEDROP_CURL` (tool paths), and for the widget `TUBEDROP_BIN` and `TUBEDROP_TERMINAL`.
 
 ## Omarchy bar widget
 

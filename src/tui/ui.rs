@@ -106,7 +106,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
         f.render_widget(Paragraph::new(Span::styled(format!(" {}", clip(&n.text, area.width as usize - 2)), Style::default().fg(c))), rows[2]);
     }
     f.render_widget(
-        Paragraph::new(hint(&[("n", "new link"), ("v", "paste clipboard"), ("s", "suggestions"), ("space", "pause"), ("c", "cancel"), ("o", "open"), ("d", "folder"), ("m", "manager"), ("?", "help"), ("q", "quit")], t)),
+        Paragraph::new(hint(&[("n", "new link"), ("v", "paste clipboard"), ("s", "suggestions"), ("space", "pause"), ("c", "cancel"), ("o", "open"), ("d", "folder"), ("?", "help"), ("q", "quit")], t)),
         rows[3],
     );
 
@@ -218,7 +218,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
             f.render_widget(Paragraph::new(hint(&[("enter", "read link"), ("esc", "back")], t)), Rect { y: r.y + r.height - 1, height: 1, ..r });
         }
         Mode::Help => {
-            let r = popup(f, area, 60, 18, "Keys", t);
+            let r = popup(f, area, 60, 17, "Keys", t);
             let rows = [
                 ("paste", "any YouTube link, anywhere"),
                 ("n", "type a link"),
@@ -231,7 +231,6 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
                 ("x", "clear finished jobs"),
                 ("o", "open the folder"),
                 ("d", "choose the download folder"),
-                ("m", "send new links to Free Download Manager"),
                 ("q", "quit (downloads keep running)"),
                 ("", ""),
                 ("playlist", "space  a  n  i  r (range)  enter"),

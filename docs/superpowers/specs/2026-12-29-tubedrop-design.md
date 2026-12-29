@@ -14,7 +14,6 @@ Paste a YouTube link into a terminal UI, see its title (and a thumbnail when one
 - Many concurrent jobs, with a configurable cap (default 4).
 - FDM-style job list: progress, speed, ETA, pause, cancel, retry.
 - Per-job destination, default `~/Downloads`, last choice remembered, selectable in the TUI.
-- Optional handoff to Free Download Manager (detected by a real `freedownloadmanager` binary) or another manager; fall back to the built-in downloader.
 - Bar widget shows the active count; its popup lists 5 to 10 jobs; click opens the TUI.
 - "Open folder" launches fim if present, else the `xdg-open` default file manager.
 - Offer YouTube links from the clipboard history as paste suggestions.
@@ -34,7 +33,6 @@ Paste a YouTube link into a terminal UI, see its title (and a thumbnail when one
 ## Constraints and findings
 
 - `yt-dlp`, `ffmpeg`, `chafa`, `cargo` are installed.
-- `/usr/bin/fdm` is the unrelated mail tool, not Free Download Manager. Detection must look for `freedownloadmanager`, never `fdm`.
 - fim has no folder-pick mode; one is added to fim first (separate repo, separate release).
 - Security checklist applies: bounded reads, validated URLs and ids, plain-text QML, argument-list subprocesses with resolved absolute paths, symlink rejection on state files.
 

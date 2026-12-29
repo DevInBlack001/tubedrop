@@ -1,8 +1,6 @@
 //! `tubedrop doctor`: a plain report of what is installed and whether the bar
 //! widget is enabled. Distinguishes "not installed" from "found but not usable".
 
-use crate::detect::Detection;
-
 pub const PLUGIN_ID: &str = "devinblack001.tubedrop";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -71,13 +69,8 @@ pub fn run() -> i32 {
         }
         None => line(None, "fim folder picker", "fim not installed (optional)"),
     }
-    match crate::detect::detect() {
-        Detection::Found(p) => line(Some(true), "download manager", &p.display().to_string()),
-        Detection::NotExecutable(p) => line(Some(false), "download manager", &format!("{} exists but is not executable", p.display())),
-        Detection::NotInstalled => line(None, "download manager", "Free Download Manager not installed (optional)"),
-    }
-
-    println!("\nDaemon");
+    println!("
+Daemon");
     match crate::client::call(&crate::proto::Request::Ping) {
         Ok(_) => line(Some(true), "daemon", "running"),
         Err(_) => line(None, "daemon", "not running (starts when you open tubedrop; exits when idle)"),

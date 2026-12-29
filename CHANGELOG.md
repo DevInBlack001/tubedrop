@@ -13,7 +13,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Concurrent downloads: paste, start, paste, start, and everything runs at once (default cap 4, configurable). Pause, resume, cancel, retry and clear from the jobs list, with progress, speed and ETA for each.
 - Background daemon that owns the queue, so downloads keep running when the interface closes. The queue is saved and resumes after a restart; the daemon exits after 10 idle minutes.
 - Download folder: defaults to the XDG download folder, can be changed per session with a path prompt and quick places, and optionally picked with fim 0.9.0 or newer (`ctrl+f`). The last folder is remembered.
-- Optional hand-off of new links to Free Download Manager when its binary is found.
 - Clipboard helpers: `v` reads the system clipboard (`wl-paste`, `xclip` or `xsel`) and `s` offers YouTube links found in the Omarchy clipboard history.
 - Omarchy shell bar widget (`devinblack001.tubedrop`) showing the active count, with a popup of up to 10 downloads.
 - `tubedrop add`, `tubedrop status [--json]`, `tubedrop stop` and `tubedrop doctor` (tools, daemon, widget enabled and on the bar) commands.
