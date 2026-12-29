@@ -16,6 +16,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Optional hand-off of new links to Free Download Manager when its binary is found.
 - Clipboard helpers: `v` reads the system clipboard (`wl-paste`, `xclip` or `xsel`) and `s` offers YouTube links found in the Omarchy clipboard history.
 - Omarchy shell bar widget (`devinblack001.tubedrop`) showing the active count, with a popup of up to 10 downloads.
-- `tubedrop add`, `tubedrop status [--json]` and `tubedrop stop` commands.
-- `install.sh`, `update.sh` and `uninstall.sh` for any Linux distribution.
+- `tubedrop add`, `tubedrop status [--json]`, `tubedrop stop` and `tubedrop doctor` (tools, daemon, widget enabled and on the bar) commands.
+- `install.sh`, `update.sh` and `uninstall.sh` for any Linux distribution. The installer adds an app-menu entry with an icon and, on Omarchy, enables the widget and places it on the bar.
 - Colors follow the live Omarchy theme when present, with a built-in dark palette otherwise.

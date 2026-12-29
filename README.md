@@ -40,14 +40,14 @@ cd tubedrop
 ./install.sh
 ```
 
-`install.sh` builds the release binary, installs it to `~/.local/bin`, adds a launcher entry, and installs the bar widget when an Omarchy shell is detected. It prints the right package command for your distribution if something is missing. Options: `--prefix DIR`, `--no-plugin`, `--no-desktop`.
+`install.sh` builds the release binary, installs it to `~/.local/bin`, adds an app-menu entry with an icon, and, when an Omarchy shell is detected, installs the bar widget, enables it and puts it on the bar. It ends with a status report (the same as `tubedrop doctor`). It prints the right package command for your distribution if something is missing. Options: `--prefix DIR`, `--no-plugin`, `--no-bar`, `--no-desktop`.
 
 ```sh
 ./update.sh              # git pull, then reinstall (the daemon is restarted, the queue is kept)
 ./uninstall.sh           # remove what install.sh added; add --purge to drop config and saved queue
 ```
 
-To put the widget on the bar: `omarchy bar put devinblack001.tubedrop --section right`.
+Check what is installed and whether the widget is enabled at any time with `tubedrop doctor`. To place the widget by hand: `omarchy plugin enable devinblack001.tubedrop && omarchy bar put devinblack001.tubedrop --section right`.
 
 ## Usage
 
@@ -77,6 +77,7 @@ Command line:
 tubedrop add URL [DIR]     # queue one video without the interface
 tubedrop status [--json]   # what the bar widget reads
 tubedrop stop              # save the queue and stop the daemon
+tubedrop doctor            # tools, daemon and bar widget status
 ```
 
 ## Configuration
@@ -87,7 +88,7 @@ tubedrop stop              # save the queue and stop the daemon
 { "concurrency": 4, "default_dest": null, "last_dest": null, "use_download_manager": false }
 ```
 
-Environment overrides: `TUBEDROP_SOCKET`, `TUBEDROP_STATE_DIR`, `TUBEDROP_CONFIG_DIR`, `TUBEDROP_THEME_FILE`, `TUBEDROP_CLIPBOARD_HISTORY`, `TUBEDROP_FDM` (path to the manager binary), `TUBEDROP_YT_DLP`, `TUBEDROP_FFMPEG`, `TUBEDROP_CURL` (tool paths), and for the widget `TUBEDROP_BIN` and `TUBEDROP_TERMINAL`.
+Environment overrides: `TUBEDROP_SOCKET`, `TUBEDROP_STATE_DIR`, `TUBEDROP_CONFIG_DIR`, `TUBEDROP_THEME_FILE`, `TUBEDROP_CLIPBOARD_HISTORY`, `TUBEDROP_FDM` (path to the manager binary), `TUBEDROP_YT_DLP`, `TUBEDROP_CURL` (tool paths), and for the widget `TUBEDROP_BIN` and `TUBEDROP_TERMINAL`.
 
 ## Free Download Manager
 
@@ -95,7 +96,7 @@ Detection looks for Free Download Manager's own `freedownloadmanager` binary (an
 
 ## Omarchy bar widget
 
-![Bar widget](assets/widget.png)
+![Bar widget with 23 active downloads](assets/bar.png)
 
 The widget polls `tubedrop status --json` (every 2 seconds while something downloads or the popup is open, every 15 seconds otherwise). It never starts the daemon. Left click opens a popup with up to 10 downloads; right click opens the interface. All text from the daemon is shown as plain text and bounded.
 

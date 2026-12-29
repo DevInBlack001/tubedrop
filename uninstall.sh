@@ -25,17 +25,20 @@ if [ -x "$PREFIX/bin/tubedrop" ]; then "$PREFIX/bin/tubedrop" stop >/dev/null 2>
 # Only ever remove paths with these exact names, however they were recorded.
 safe_name() {
   case "$(basename -- "$1")" in
-    tubedrop|tubedrop.desktop|devinblack001.tubedrop) return 0 ;;
+    tubedrop|tubedrop.desktop|tubedrop.svg|devinblack001.tubedrop) return 0 ;;
     *) return 1 ;;
   esac
 }
+
+# Take the widget off the bar before its files go.
+command -v omarchy >/dev/null 2>&1 && omarchy plugin disable devinblack001.tubedrop >/dev/null 2>&1 || true
 
 entries=()
 if [ -r "$MANIFEST" ]; then
   while IFS= read -r line; do entries+=("$line"); done <"$MANIFEST"
 else
   echo "No install manifest; using the default locations."
-  entries=("file:$PREFIX/bin/tubedrop" "file:$DATA_HOME/applications/tubedrop.desktop" "dir:$CONFIG_HOME/omarchy/plugins/devinblack001.tubedrop")
+  entries=("file:$PREFIX/bin/tubedrop" "file:$DATA_HOME/applications/tubedrop.desktop" "file:$DATA_HOME/icons/hicolor/scalable/apps/tubedrop.svg" "dir:$CONFIG_HOME/omarchy/plugins/devinblack001.tubedrop")
 fi
 
 for e in "${entries[@]}"; do
@@ -53,7 +56,6 @@ rm -f -- "$MANIFEST"
 rmdir "$(dirname "$MANIFEST")" 2>/dev/null || true
 
 if command -v omarchy-shell >/dev/null 2>&1; then omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true; fi
-command -v omarchy >/dev/null 2>&1 && echo "If the widget was on your bar, remove it with: omarchy bar remove devinblack001.tubedrop"
 
 if [ "$purge" -eq 1 ]; then
   rm -rf -- "$CONFIG_HOME/tubedrop" "$STATE_HOME/tubedrop"

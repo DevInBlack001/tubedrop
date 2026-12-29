@@ -2,6 +2,7 @@ mod client;
 mod config;
 mod daemon;
 mod detect;
+mod doctor;
 mod engine;
 mod meta;
 mod paths;
@@ -19,6 +20,7 @@ Usage:
   tubedrop add URL [DIR]   Queue one video without opening the interface
   tubedrop status [--json] Show the active downloads
   tubedrop daemon          Run the background daemon in the foreground
+  tubedrop doctor          Check tools, the daemon and the bar widget
   tubedrop stop            Stop the daemon (the queue is saved and resumes later)
   tubedrop --version | --help
 ";
@@ -53,6 +55,7 @@ fn main() {
             // A closed pipe (for example `| head`) is not an error worth a panic.
             let _ = std::io::stdout().write_all(out.as_bytes());
         }
+        Some("doctor") => std::process::exit(doctor::run()),
         Some("stop") => match client::call(&Request::Shutdown) {
             Ok(_) => println!("daemon stopped"),
             Err(_) => println!("daemon is not running"),
