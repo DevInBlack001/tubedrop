@@ -143,7 +143,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
             f.render_widget(Paragraph::new(lines), r);
         }
         Mode::Preview { target, meta, thumb } => {
-            let h = if thumb.is_some() { THUMB_H + 9 } else { 9 };
+            let h = if thumb.is_some() { THUMB_H + 10 } else { 10 };
             let r = popup(f, area, 72, h, "Ready to download", t);
             let mut y = r.y;
             if let Some(th) = thumb {
@@ -155,9 +155,10 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
                 Line::from(Span::styled(meta.title.clone(), Style::default().fg(t.fg).add_modifier(Modifier::BOLD))),
                 Line::raw(""),
                 Line::from(vec![Span::styled("save to ", Style::default().fg(t.muted)), Span::raw(tilde(&app.dest))]),
+                Line::from(vec![Span::styled("quality ", Style::default().fg(t.muted)), Span::styled(app.cfg.format.quality.label(), Style::default().fg(t.accent)), Span::styled("   type ", Style::default().fg(t.muted)), Span::styled(app.cfg.format.container.label(), Style::default().fg(t.accent))]),
                 Line::raw(""),
             ];
-            let mut keys = vec![("enter", "download"), ("d", "folder")];
+            let mut keys = vec![("enter", "download"), ("f", "quality"), ("c", "type"), ("d", "folder")];
             if matches!(target, crate::url::YtTarget::Video { list: Some(_), .. }) {
                 keys.push(("l", "whole playlist"));
             }
@@ -173,7 +174,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
             let list_h = r.height.saturating_sub(3) as usize;
             let top = cursor.saturating_sub(list_h.saturating_sub(1)).min(meta.entries.len().saturating_sub(list_h));
             let top = if *cursor < top { *cursor } else { top };
-            let mut lines = vec![Line::from(Span::styled(format!("{sel} of {} selected", meta.entries.len()), Style::default().fg(t.muted)))];
+            let mut lines = vec![Line::from(Span::styled(format!("{sel} of {} selected   saving as {}", meta.entries.len(), app.cfg.format.label()), Style::default().fg(t.muted)))];
             for (i, e) in meta.entries.iter().enumerate().skip(top).take(list_h) {
                 let mark = if !e.available { "[-]" } else if checked[i] { "[x]" } else { "[ ]" };
                 let style = if !e.available {
@@ -192,7 +193,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
             f.render_widget(Paragraph::new(lines), Rect { height: r.height.saturating_sub(2), ..r });
             let foot = match range {
                 Some(rg) => Line::from(vec![Span::styled("range ", Style::default().fg(t.accent)), Span::raw(rg.clone()), Span::styled("▏", Style::default().fg(t.accent)), Span::styled("  (e.g. 37-  or  1,4,7-9)  enter apply  esc back", Style::default().fg(t.muted))]),
-                None => hint(&[("space", "toggle"), ("a", "all"), ("n", "none"), ("i", "invert"), ("r", "range"), ("d", "folder"), ("enter", "download"), ("esc", "cancel")], t),
+                None => hint(&[("space", "toggle"), ("a", "all"), ("n", "none"), ("i", "invert"), ("r", "range"), ("f", "quality"), ("c", "type"), ("d", "folder"), ("enter", "download"), ("esc", "cancel")], t),
             };
             f.render_widget(Paragraph::new(foot), Rect { y: r.y + r.height - 1, height: 1, ..r });
         }

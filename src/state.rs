@@ -22,7 +22,7 @@ mod tests {
     use crate::engine::job::{JobId, JobState};
 
     fn job() -> Job {
-        Job { id: JobId(7), title: "t".into(), url: "u".into(), dest: "/d".into(), state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None }
+        Job { id: JobId(7), title: "t".into(), url: "u".into(), dest: "/d".into(), state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None, format: Default::default() }
     }
 
     #[test]

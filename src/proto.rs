@@ -15,7 +15,13 @@ pub enum Request {
     Ping,
     List,
     Subscribe,
-    Enqueue { title: String, url: String, dest: PathBuf },
+    Enqueue {
+        title: String,
+        url: String,
+        dest: PathBuf,
+        #[serde(default)]
+        format: crate::engine::format::Format,
+    },
     Pause { id: JobId },
     Resume { id: JobId },
     Cancel { id: JobId },
@@ -91,12 +97,12 @@ mod tests {
     use crate::engine::job::JobState;
 
     fn job(id: u64, st: JobState) -> Job {
-        Job { id: JobId(id), title: format!("t{id}"), url: String::new(), dest: "/d".into(), state: st, percent: 1.0, speed_bps: 2, eta_s: None, file: None }
+        Job { id: JobId(id), title: format!("t{id}"), url: String::new(), dest: "/d".into(), state: st, percent: 1.0, speed_bps: 2, eta_s: None, file: None, format: Default::default() }
     }
 
     #[test]
     fn roundtrips_requests() {
-        let r = Request::Enqueue { title: "t".into(), url: "u".into(), dest: "/d".into() };
+        let r = Request::Enqueue { title: "t".into(), url: "u".into(), dest: "/d".into(), format: Default::default() };
         let s = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<Request>(&s).unwrap(), r);
         assert_eq!(serde_json::from_str::<Request>(r#"{"op":"Pause","id":3}"#).unwrap(), Request::Pause { id: JobId(3) });

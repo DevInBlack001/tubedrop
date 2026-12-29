@@ -7,6 +7,7 @@ A terminal YouTube downloader that runs many downloads at once, handles whole pl
 ## Features
 
 - **Paste to preview.** A pasted link shows the video's name and a thumbnail. If the thumbnail cannot be fetched, the name is still shown and nothing breaks.
+- **Quality and file type.** Pick best, 1080p, 720p, 480p or audio only, and save as MP4, MKV or WebM (or MP3, M4A or Opus for audio). The default is MP4 with H.264 and AAC, which plays everywhere. Your last choice is remembered.
 - **Playlists with a checklist.** Paste a playlist link, untick what you do not want, or type a range such as `37-` to take everything from item 37 onward.
 - **Many downloads at once.** Paste, start, paste, start. All of them download together (default 4 at a time, the rest wait their turn).
 - **Keeps going when you close it.** A small background daemon owns the queue. Quit the interface and the downloads continue; the queue is saved and resumes after a restart.
@@ -64,16 +65,17 @@ Run `tubedrop`, then paste a YouTube link anywhere in the window (or press `n` t
 | `d` | choose the download folder |
 | `?` / `q` | help / quit (downloads keep running) |
 
-In the preview, `enter` downloads, `d` changes the folder, and for a video opened from a playlist `l` loads the whole playlist.
+In the preview, `enter` downloads, `f` (or `tab`) cycles the quality, `c` cycles the file type, `d` changes the folder, and for a video opened from a playlist `l` loads the whole playlist.
 
-In a playlist: `space` toggles, `a` all, `n` none, `i` invert, `r` range, `enter` downloads the selection, `d` changes the folder.
+In a playlist: `space` toggles, `a` all, `n` none, `i` invert, `r` range, `f` quality, `c` file type, `enter` downloads the selection, `d` changes the folder. The quality and type apply to the whole selection.
 
 In the folder prompt: type a path (`~/` works), `tab` cycles common places, `ctrl+f` browses with fim. A folder that does not exist yet is created.
 
 Command line:
 
 ```sh
-tubedrop add URL [DIR]     # queue one video without the interface
+tubedrop add URL [DIR] [--quality best|1080|720|480|audio] [--type mp4|mkv|webm|mp3|m4a|opus]
+                           # queue one video without the interface
 tubedrop status [--json]   # what the bar widget reads
 tubedrop stop              # save the queue and stop the daemon
 tubedrop doctor            # tools, daemon and bar widget status
@@ -84,7 +86,7 @@ tubedrop doctor            # tools, daemon and bar widget status
 `~/.config/tubedrop/config.json` (created on first change):
 
 ```json
-{ "concurrency": 4, "default_dest": null, "last_dest": null }
+{ "concurrency": 4, "default_dest": null, "last_dest": null, "format": { "quality": "Best", "container": "Mp4" } }
 ```
 
 Environment overrides: `TUBEDROP_SOCKET`, `TUBEDROP_STATE_DIR`, `TUBEDROP_CONFIG_DIR`, `TUBEDROP_THEME_FILE`, `TUBEDROP_CLIPBOARD_HISTORY`, `TUBEDROP_YT_DLP`, `TUBEDROP_CURL` (tool paths), and for the widget `TUBEDROP_BIN` and `TUBEDROP_TERMINAL`.

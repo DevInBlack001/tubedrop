@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- Choose the quality (best, 1080p, 720p, 480p, audio only) and the file type (MP4, MKV, WebM, or MP3, M4A, Opus for audio) after pasting a link. `f` or `tab` cycles the quality and `c` the type, in the preview and in the playlist checklist. The choice is remembered.
+- `tubedrop add` accepts `--quality` and `--type`.
+
+### Changed
+
+- Downloads are now saved as MP4 with H.264 video and AAC audio by default, so they play in every common player. Before, YouTube's VP9/WebM streams could be saved as WebM.
+- The same video queued for the same folder in a different format is no longer rejected as a duplicate.
+
 ## [0.1.1] - 2026-12-29
 
 ### Added

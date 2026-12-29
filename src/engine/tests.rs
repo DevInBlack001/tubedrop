@@ -40,7 +40,7 @@ impl Backend for Fake {
 }
 
 fn req(dest: &std::path::Path, n: u32) -> JobRequest {
-    JobRequest { title: format!("t{n}"), url: format!("https://www.youtube.com/watch?v=dQw4w9Wg{n:03}"), dest: dest.to_path_buf() }
+    JobRequest { title: format!("t{n}"), url: format!("https://www.youtube.com/watch?v=dQw4w9Wg{n:03}"), dest: dest.to_path_buf(), format: Default::default() }
 }
 
 async fn settle() {
@@ -188,7 +188,7 @@ fn output_template_escapes_percent_in_destination() {
 fn args_end_with_double_dash_then_url() {
     let j = Job {
         id: JobId(1), title: "t".into(), url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".into(), dest: "/d".into(),
-        state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None,
+        state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None, format: Default::default(),
     };
     let a = args_for(&j);
     assert_eq!(a[a.len() - 2], "--");
@@ -220,7 +220,7 @@ async fn refuses_a_video_already_active_for_the_same_folder() {
 fn args_ask_yt_dlp_for_the_real_title() {
     let j = Job {
         id: JobId(1), title: "t".into(), url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".into(), dest: "/d".into(),
-        state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None,
+        state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None, format: Default::default(),
     };
     assert!(args_for(&j).iter().any(|a| a.starts_with("before_dl:TDTITLE|")));
 }
@@ -242,6 +242,7 @@ async fn restored_jobs_with_url_titles_get_their_name_back() {
     e.restore(vec![Job {
         id: JobId(9), title: url.clone(), url, dest: dir.path().to_path_buf(), state: JobState::Done, percent: 100.0, speed_bps: 0, eta_s: None,
         file: Some(dir.path().join("Real Name [dQw4w9WgXcQ].mp4")),
+        format: Default::default(),
     }]);
     assert_eq!(e.snapshot()[0].title, "Real Name");
 }
@@ -252,7 +253,7 @@ async fn restore_drops_tampered_jobs() {
     let (b, _, _) = Fake::new(false);
     let e = Engine::new(1, b);
     let mk = |url: &str, dest: &str| Job {
-        id: JobId(5), title: "t\u{202E}x".into(), url: url.into(), dest: dest.into(), state: JobState::Done, percent: 100.0, speed_bps: 0, eta_s: None, file: None,
+        id: JobId(5), title: "t\u{202E}x".into(), url: url.into(), dest: dest.into(), state: JobState::Done, percent: 100.0, speed_bps: 0, eta_s: None, file: None, format: Default::default(),
     };
     e.restore(vec![
         mk("https://evil.example/payload", dir.path().to_str().unwrap()),
@@ -279,4 +280,31 @@ async fn retry_failed_requeues_only_failed_jobs() {
     settle().await;
     assert_eq!(count(&e, |s| matches!(s, JobState::Failed(_))), 0);
     assert_eq!(e.retry_failed(), 0);
+}
+
+#[test]
+fn args_carry_the_chosen_format_before_the_url() {
+    use crate::engine::format::{Container, Format, Quality};
+    let mut j = Job { id: JobId(1), title: "t".into(), url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".into(), dest: "/d".into(), state: JobState::Queued, percent: 0.0, speed_bps: 0, eta_s: None, file: None, format: Format { quality: Quality::Audio, container: Container::M4a } };
+    let a = args_for(&j);
+    let x = a.iter().position(|s| s == "--audio-format").unwrap();
+    assert_eq!(a[x + 1], "m4a");
+    assert!(x < a.iter().position(|s| s == "--").unwrap());
+    let o = a.iter().position(|s| s == "-o").unwrap();
+    assert!(a[o + 1].contains("%(title)"), "the template must follow -o");
+    j.format = Format::default();
+    assert!(args_for(&j).contains(&"--merge-output-format".to_string()));
+}
+
+#[tokio::test]
+async fn same_video_in_another_format_is_not_a_duplicate() {
+    use crate::engine::format::{Container, Format, Quality};
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(true);
+    let e = Engine::new(1, b);
+    let mut r = req(dir.path(), 1);
+    assert!(e.enqueue(r.clone()).is_ok());
+    assert_eq!(e.enqueue(r.clone()), Err(EnqueueError::Duplicate));
+    r.format = Format { quality: Quality::Audio, container: Container::Mp3 };
+    assert!(e.enqueue(r).is_ok());
 }

@@ -133,7 +133,7 @@ fn exec(cmds: Vec<Cmd>, rt: &tokio::runtime::Runtime, tx: &Sender<Msg>, term: &m
                     let (mut ok, mut bad) = (0, 0);
                     let mut why = String::new();
                     for r in reqs {
-                        match crate::client::call(&crate::proto::Request::Enqueue { title: r.title, url: r.url, dest: r.dest }) {
+                        match crate::client::call(&crate::proto::Request::Enqueue { title: r.title, url: r.url, dest: r.dest, format: r.format }) {
                             Ok(crate::proto::Response::Ok { .. }) => ok += 1,
                             Ok(crate::proto::Response::Err { msg }) => {
                                 bad += 1;

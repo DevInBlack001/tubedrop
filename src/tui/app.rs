@@ -359,10 +359,12 @@ impl App {
         match key.code {
             KeyCode::Esc | KeyCode::Char('q') => return vec![],
             KeyCode::Enter => {
-                let req = JobRequest { title: meta.title.clone(), url: target.canonical(), dest: self.dest.clone() };
+                let req = JobRequest { title: meta.title.clone(), url: target.canonical(), dest: self.dest.clone(), format: self.cfg.format };
                 self.say(format!("queued: {}", meta.title), false);
                 return self.queue(vec![req]);
             }
+            KeyCode::Char('f') | KeyCode::Tab => self.cfg.format = self.cfg.format.next_quality(),
+            KeyCode::Char('c') => self.cfg.format = self.cfg.format.next_container(),
             KeyCode::Char('d') => {
                 let back = Mode::Preview { target, meta, thumb };
                 self.mode = Mode::Dest { input: self.dest.to_string_lossy().into_owned(), back: Box::new(back) };
@@ -432,6 +434,8 @@ impl App {
                 }
             }
             KeyCode::Char('r') => range = Some(String::new()),
+            KeyCode::Char('f') => self.cfg.format = self.cfg.format.next_quality(),
+            KeyCode::Char('c') => self.cfg.format = self.cfg.format.next_container(),
             KeyCode::Char('d') => {
                 let back = Mode::Playlist { meta, checked, cursor, range };
                 self.mode = Mode::Dest { input: self.dest.to_string_lossy().into_owned(), back: Box::new(back) };
@@ -443,7 +447,7 @@ impl App {
                     .iter()
                     .zip(&checked)
                     .filter(|(e, c)| **c && e.available)
-                    .filter_map(|(e, _)| video_url(&e.id).map(|url| JobRequest { title: e.title.clone(), url, dest: self.dest.clone() }))
+                    .filter_map(|(e, _)| video_url(&e.id).map(|url| JobRequest { title: e.title.clone(), url, dest: self.dest.clone(), format: self.cfg.format }))
                     .collect();
                 if reqs.is_empty() {
                     self.say("nothing selected", true);

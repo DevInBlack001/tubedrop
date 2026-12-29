@@ -17,7 +17,8 @@ const HELP: &str = "tubedrop - TUI YouTube downloader
 
 Usage:
   tubedrop                 Open the interface (starts the daemon if needed)
-  tubedrop add URL [DIR]   Queue one video without opening the interface
+  tubedrop add URL [DIR] [--quality best|1080|720|480|audio] [--type mp4|mkv|webm|mp3|m4a|opus]
+                           Queue one video without opening the interface
   tubedrop status [--json] Show the active downloads
   tubedrop daemon          Run the background daemon in the foreground
   tubedrop doctor          Check tools, the daemon and the bar widget
@@ -61,8 +62,32 @@ fn main() {
             Err(_) => println!("daemon is not running"),
         },
         Some("add") => {
-            let Some(raw) = args.get(1) else {
-                eprintln!("usage: tubedrop add URL [DIR]");
+            let mut pos: Vec<&String> = Vec::new();
+            let mut format = config::Config::load().format;
+            let mut it = args.iter().skip(1);
+            while let Some(a) = it.next() {
+                use engine::format::{Container as C, Quality as Q};
+                match a.as_str() {
+                    "--quality" | "--type" => {
+                        let v = it.next().map(|v| v.as_str()).unwrap_or("");
+                        let ok = if a == "--quality" {
+                            let q = match v { "best" => Some(Q::Best), "1080" => Some(Q::P1080), "720" => Some(Q::P720), "480" => Some(Q::P480), "audio" => Some(Q::Audio), _ => None };
+                            q.map(|q| format.quality = q).is_some()
+                        } else {
+                            let c = match v { "mp4" => Some(C::Mp4), "mkv" => Some(C::Mkv), "webm" => Some(C::Webm), "mp3" => Some(C::Mp3), "m4a" => Some(C::M4a), "opus" => Some(C::Opus), _ => None };
+                            c.map(|c| format.container = c).is_some()
+                        };
+                        if !ok {
+                            eprintln!("[tubedrop] unknown value for {a}; try --help");
+                            std::process::exit(2);
+                        }
+                    }
+                    _ => pos.push(a),
+                }
+            }
+            let format = format.normalized();
+            let Some(raw) = pos.first().copied() else {
+                eprintln!("usage: tubedrop add URL [DIR] [--quality Q] [--type T]");
                 std::process::exit(2);
             };
             let target = match url::parse_youtube(raw) {
@@ -76,7 +101,7 @@ fn main() {
                     std::process::exit(2);
                 }
             };
-            let dest = args.get(2).map(std::path::PathBuf::from).unwrap_or_else(|| config::Config::load().dest());
+            let dest = pos.get(1).map(|p| std::path::PathBuf::from(p.as_str())).unwrap_or_else(|| config::Config::load().dest());
             if let Err(e) = client::ensure_daemon() {
                 eprintln!("[tubedrop] {e}");
                 std::process::exit(1);
@@ -90,7 +115,7 @@ fn main() {
                 .map(|m| m.title)
                 .filter(|t| !t.is_empty())
                 .unwrap_or_else(|| target.canonical());
-            match client::call(&Request::Enqueue { title, url: target.canonical(), dest }) {
+            match client::call(&Request::Enqueue { title, url: target.canonical(), dest, format }) {
                 Ok(Response::Ok { id: Some(id) }) => println!("queued job {}", id.0),
                 Ok(Response::Err { msg }) => {
                     eprintln!("[tubedrop] {msg}");

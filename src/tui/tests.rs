@@ -236,7 +236,7 @@ fn jobs_list_shows_at_most_the_rows_that_fit_and_follows_the_cursor() {
     use crate::engine::job::{Job, JobId, JobState};
     let mut a = app();
     a.jobs = (1..=30)
-        .map(|i| Job { id: JobId(i), title: format!("job number {i}"), url: String::new(), dest: "/d".into(), state: JobState::Running, percent: 10.0, speed_bps: 1 << 20, eta_s: Some(30), file: None })
+        .map(|i| Job { id: JobId(i), title: format!("job number {i}"), url: String::new(), dest: "/d".into(), state: JobState::Running, percent: 10.0, speed_bps: 1 << 20, eta_s: Some(30), file: None, format: Default::default() })
         .collect();
     a.cursor = 29;
     let s = screen(&a, 100, 12);
@@ -298,7 +298,7 @@ fn pasted_escape_sequences_never_reach_the_folder_prompt() {
 
 fn failed_job(id: u64) -> crate::engine::job::Job {
     use crate::engine::job::{Job, JobId, JobState};
-    Job { id: JobId(id), title: format!("job {id}"), url: String::new(), dest: "/d".into(), state: JobState::Failed("HTTP Error 403: Forbidden".into()), percent: 12.0, speed_bps: 0, eta_s: None, file: None }
+    Job { id: JobId(id), title: format!("job {id}"), url: String::new(), dest: "/d".into(), state: JobState::Failed("HTTP Error 403: Forbidden".into()), percent: 12.0, speed_bps: 0, eta_s: None, file: None, format: Default::default() }
 }
 
 #[test]
@@ -339,4 +339,19 @@ fn footer_offers_retry_when_a_failed_download_is_selected() {
     assert!(s.contains("R retry all 2 failed"), "{s}");
     let calm = screen(&app(), 140, 12);
     assert!(!calm.contains("retry"));
+}
+
+#[test]
+fn quality_and_type_keys_change_what_is_queued() {
+    let mut a = app();
+    into_preview(&mut a, "Pick Me");
+    a.on_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::NONE));
+    a.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::NONE));
+    let s = screen(&a, 100, 30);
+    assert!(s.contains("1080p") && s.contains("mkv"), "{s}");
+    let cmds = a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    let Cmd::Queue(reqs) = &cmds[0] else { panic!("{cmds:?}") };
+    assert_eq!(reqs[0].format.quality, crate::engine::format::Quality::P1080);
+    assert_eq!(reqs[0].format.container, crate::engine::format::Container::Mkv);
+    assert_eq!(a.cfg.format, reqs[0].format);
 }

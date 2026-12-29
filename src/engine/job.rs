@@ -34,6 +34,8 @@ pub struct Job {
     pub speed_bps: u64,
     pub eta_s: Option<u64>,
     pub file: Option<PathBuf>,
+    #[serde(default)]
+    pub format: super::format::Format,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -41,6 +43,8 @@ pub struct JobRequest {
     pub title: String,
     pub url: String,
     pub dest: PathBuf,
+    #[serde(default)]
+    pub format: super::format::Format,
 }
 
 #[derive(Debug, Clone, PartialEq)]

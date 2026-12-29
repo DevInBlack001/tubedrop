@@ -60,11 +60,12 @@ pub fn args_for(job: &Job) -> Vec<String> {
         "before_dl:TDTITLE|%(title)s",
         "--print",
         "after_move:TDFILE|%(filepath)s",
-        "-o",
     ]
     .iter()
     .map(|s| s.to_string())
     .collect();
+    a.extend(job.format.args());
+    a.push("-o".into());
     a.push(output_template(&job.dest));
     a.push("--".into());
     a.push(job.url.clone());

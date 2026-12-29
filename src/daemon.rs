@@ -166,7 +166,7 @@ async fn handle(stream: UnixStream, engine: Engine, stop: Arc<tokio::sync::Notif
                     }
                 }
             }
-            Request::Enqueue { title, url, dest } => match engine.enqueue(crate::engine::job::JobRequest { title, url, dest }) {
+            Request::Enqueue { title, url, dest, format } => match engine.enqueue(crate::engine::job::JobRequest { title, url, dest, format }) {
                 Ok(id) => Response::Ok { id: Some(id) },
                 Err(e) => Response::Err { msg: e.to_string() },
             },
@@ -263,9 +263,9 @@ mod tests {
         let s2 = sock.clone();
         let dest = d.path().to_path_buf();
         let out = tokio::task::spawn_blocking(move || {
-            let r = client::call_at(&s2, &Request::Enqueue { title: "t".into(), url: "https://youtu.be/dQw4w9WgXcQ".into(), dest: dest.clone() }).unwrap();
+            let r = client::call_at(&s2, &Request::Enqueue { title: "t".into(), url: "https://youtu.be/dQw4w9WgXcQ".into(), dest: dest.clone(), format: Default::default() }).unwrap();
             let Response::Ok { id: Some(id) } = r else { panic!("{r:?}") };
-            let bad = client::call_at(&s2, &Request::Enqueue { title: "t".into(), url: "https://example.com/x".into(), dest }).unwrap();
+            let bad = client::call_at(&s2, &Request::Enqueue { title: "t".into(), url: "https://example.com/x".into(), dest, format: Default::default() }).unwrap();
             assert!(matches!(bad, Response::Err { .. }));
             std::thread::sleep(Duration::from_millis(100));
             let Response::Jobs { jobs } = client::call_at(&s2, &Request::List).unwrap() else { panic!() };
@@ -306,7 +306,7 @@ mod tests {
         let state = d.path().join("jobs.json");
         let e1 = Engine::new(1, Arc::new(Idle));
         for n in 0..2 {
-            e1.enqueue(crate::engine::job::JobRequest { title: format!("t{n}"), url: format!("https://youtu.be/dQw4w9Wg{n:03}"), dest: d.path().to_path_buf() }).unwrap();
+            e1.enqueue(crate::engine::job::JobRequest { title: format!("t{n}"), url: format!("https://youtu.be/dQw4w9Wg{n:03}"), dest: d.path().to_path_buf(), format: Default::default() }).unwrap();
         }
         crate::state::save_jobs(&state, &e1.snapshot()).unwrap();
         let e2 = Engine::new(1, Arc::new(Idle));
@@ -320,7 +320,7 @@ mod tests {
         let sock = d.path().join("t.sock");
         let state = d.path().join("jobs.json");
         let engine = Engine::new(1, Arc::new(Idle));
-        engine.enqueue(crate::engine::job::JobRequest { title: "t".into(), url: "https://youtu.be/dQw4w9WgXcQ".into(), dest: d.path().to_path_buf() }).unwrap();
+        engine.enqueue(crate::engine::job::JobRequest { title: "t".into(), url: "https://youtu.be/dQw4w9WgXcQ".into(), dest: d.path().to_path_buf(), format: Default::default() }).unwrap();
         let l = bind(&sock).unwrap();
         let task = tokio::spawn(serve(l, engine, Some(state.clone()), Duration::from_secs(600)));
         let s2 = sock.clone();

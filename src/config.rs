@@ -12,11 +12,13 @@ pub struct Config {
     pub last_dest: Option<PathBuf>,
     /// Hand downloads to Free Download Manager when it is installed.
     pub use_download_manager: bool,
+    /// Quality and file type chosen last time.
+    pub format: crate::engine::format::Format,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { concurrency: 4, default_dest: None, last_dest: None, use_download_manager: false }
+        Config { concurrency: 4, default_dest: None, last_dest: None, use_download_manager: false, format: Default::default() }
     }
 }
 

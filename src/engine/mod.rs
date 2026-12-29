@@ -2,6 +2,7 @@
 //! jobs at once through a `Backend`; clients observe it through `Event`s.
 
 pub mod backend;
+pub mod format;
 pub mod job;
 pub mod progress;
 
@@ -90,6 +91,7 @@ impl Engine {
             // The saved file is only as trustworthy as a file the user can edit: re-check every job.
             for mut j in jobs.into_iter().filter(|j| crate::url::parse_youtube(&j.url).is_ok() && j.dest.is_absolute()).take(MAX_JOBS) {
                 j.title = crate::meta::clean_title(&j.title);
+                j.format = j.format.normalized();
                 if needs_name(&j) {
                     if let Some(t) = j.file.as_deref().and_then(title_from_file) {
                         j.title = t;
@@ -119,11 +121,12 @@ impl Engine {
             speed_bps: 0,
             eta_s: None,
             file: None,
+            format: req.format.normalized(),
         };
         {
             let mut slots = self.inner.slots.lock().unwrap();
             // The same video going to the same folder twice would fight over one .part file.
-            if slots.iter().any(|s| s.job.state.is_active() && s.job.url == job.url && s.job.dest == job.dest) {
+            if slots.iter().any(|s| s.job.state.is_active() && s.job.url == job.url && s.job.dest == job.dest && s.job.format == job.format) {
                 return Err(EnqueueError::Duplicate);
             }
             if slots.len() >= MAX_JOBS {
