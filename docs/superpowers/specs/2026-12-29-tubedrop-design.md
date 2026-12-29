@@ -1,4 +1,4 @@
-# ytdl: TUI YouTube downloader and Omarchy shell plugin
+# tubedrop: TUI YouTube downloader and Omarchy shell plugin
 
 Status: approved by the user on 2026-12-29.
 
@@ -8,7 +8,7 @@ Paste a YouTube link into a terminal UI, see its title (and a thumbnail when one
 
 ## Goals
 
-- Rust core and TUI, QML bar widget plugin (`devinblack001.ytdl`).
+- Rust core and TUI, QML bar widget plugin (`devinblack001.tubedrop`).
 - Link preview: title always, thumbnail best effort (never blocks or fails a download).
 - Playlist checklist (toggle one, all, none) before queueing.
 - Many concurrent jobs, with a configurable cap (default 4).
@@ -46,12 +46,12 @@ Paste a YouTube link into a terminal UI, see its title (and a thumbnail when one
 
 ## Design
 
-- Crate `ytdl` (ratatui, tokio, serde). Subcommands: `ytdl` (TUI, starts the daemon if absent), `ytdl daemon`, `ytdl status --json` (used by the widget).
+- Crate `tubedrop` (ratatui, tokio, serde). Subcommands: `tubedrop` (TUI, starts the daemon if absent), `tubedrop daemon`, `tubedrop status --json` (used by the widget).
 - Preview: `yt-dlp --flat-playlist -J <url>` bounded in size and time; thumbnail via `chafa` if fetchable.
-- Daemon state is persisted to `$XDG_STATE_HOME/ytdl/` so the queue survives restarts.
-- Socket at `$XDG_RUNTIME_DIR/ytdl.sock`, mode 0600.
+- Daemon state is persisted to `$XDG_STATE_HOME/tubedrop/` so the queue survives restarts.
+- Socket at `$XDG_RUNTIME_DIR/tubedrop.sock`, mode 0600.
 - Folder picking uses fim's new pick mode when fim supports it; otherwise a built-in path prompt with bookmarks.
-- Plugin id `devinblack001.ytdl`, `bar-widget` kind, strings in `i18n/en.json`.
+- Plugin id `devinblack001.tubedrop`, `bar-widget` kind, strings in `i18n/en.json`.
 
 ## Left to the builder
 

@@ -49,8 +49,14 @@ impl std::fmt::Display for MetaError {
     }
 }
 
+/// Control characters plus the invisible direction and spacing marks that can
+/// make text render differently from what it says (bidi overrides, zero-width).
+pub fn is_unsafe_char(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+}
+
 pub fn clean_title(s: &str) -> String {
-    let s: String = s.chars().filter(|c| !c.is_control()).collect();
+    let s: String = s.chars().filter(|c| !is_unsafe_char(*c)).collect();
     let s = s.trim();
     if s.chars().count() <= MAX_TITLE {
         s.to_owned()
@@ -190,8 +196,8 @@ mod tests {
     fn parses_single_video_title() {
         let m = parse(VIDEO).unwrap();
         assert!(!m.is_playlist);
-        assert_eq!(m.title, "49 - The Greatest Scholar Of The Jews Accepts Islam (Seerah Of Muhammad S)");
-        assert_eq!(m.thumbnail.as_deref(), Some("https://i.ytimg.com/vi_webp/MzRX_yCt86Q/maxresdefault.webp"));
+        assert_eq!(m.title, "Example Video Title (Official)");
+        assert_eq!(m.thumbnail.as_deref(), Some("https://i.ytimg.com/vi_webp/dQw4w9WgXcQ/maxresdefault.webp"));
     }
 
     #[test]
@@ -201,7 +207,7 @@ mod tests {
         assert_eq!(m.entries.len(), 6);
         assert_eq!(m.entries[0].index, 1);
         assert_eq!(m.entries[3].index, 4);
-        assert!(m.entries[0].title.starts_with("00 - Seera"));
+        assert!(m.entries[0].title.starts_with("Example video"));
     }
 
     #[test]
@@ -218,6 +224,11 @@ mod tests {
         let m = parse(long.as_bytes()).unwrap();
         assert!(m.title.chars().count() <= MAX_TITLE + 1);
         assert!(!m.title.contains('\u{1b}'));
+    }
+
+    #[test]
+    fn strips_bidi_overrides_and_zero_width_characters() {
+        assert_eq!(clean_title("a\u{202E}b\u{200B}c\u{2066}d\u{FEFF}"), "abcd");
     }
 
     #[test]

@@ -38,6 +38,11 @@ pub fn clip(s: &str, max: usize) -> String {
 }
 
 fn tilde(p: &std::path::Path) -> String {
+    let shown = tilde_raw(p);
+    shown.chars().filter(|c| !crate::meta::is_unsafe_char(*c)).collect()
+}
+
+fn tilde_raw(p: &std::path::Path) -> String {
     match crate::paths::home().and_then(|h| p.strip_prefix(&h).ok().map(|r| r.to_path_buf())) {
         Some(r) if r.as_os_str().is_empty() => "~".into(),
         Some(r) => format!("~/{}", r.display()),

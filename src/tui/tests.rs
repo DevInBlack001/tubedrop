@@ -285,3 +285,13 @@ fn m_key_explains_when_no_manager_is_installed() {
     assert!(cmds.is_empty());
     assert!(a.notice.as_ref().unwrap().error);
 }
+
+#[test]
+fn pasted_escape_sequences_never_reach_the_folder_prompt() {
+    let mut a = app();
+    a.on_key(key(KeyCode::Char('d')));
+    a.on_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    a.on_paste("/tmp/\u{1b}[31mred\u{202E}x");
+    let Mode::Dest { input, .. } = &a.mode else { panic!() };
+    assert_eq!(input, "/tmp/[31mredx");
+}

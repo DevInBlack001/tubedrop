@@ -216,14 +216,17 @@ impl App {
     }
 
     pub fn on_paste(&mut self, text: &str) -> Vec<Cmd> {
+        // Pasted text can carry terminal escapes; keep only printable characters of its first line.
+        let first: String = text.lines().next().unwrap_or("").chars().filter(|c| !crate::meta::is_unsafe_char(*c)).collect();
+        let text = if matches!(self.mode, Mode::Dest { .. } | Mode::Playlist { range: Some(_), .. }) { first.as_str() } else { text };
         match &mut self.mode {
             Mode::Jobs | Mode::Link(_) | Mode::Suggest { .. } | Mode::Help => self.submit_link(text),
             Mode::Dest { input, .. } => {
-                input.push_str(text.lines().next().unwrap_or(""));
+                input.push_str(text);
                 vec![]
             }
             Mode::Playlist { range: Some(r), .. } => {
-                r.push_str(text.lines().next().unwrap_or(""));
+                r.push_str(text);
                 vec![]
             }
             _ => vec![],

@@ -18,7 +18,7 @@ BarWidget {
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   // TUBEDROP_BIN overrides; otherwise the `bin/tubedrop` link made by install.sh.
-  readonly property string binary: {
+  property string binary: {
     var e = Quickshell.env("TUBEDROP_BIN")
     if (e && e.charAt(0) === "/") return e
     return String(Qt.resolvedUrl("bin/tubedrop")).replace(/^file:\/\//, "")

@@ -98,6 +98,19 @@ fn pick_dir(term: &mut Term, start: &std::path::Path) -> Option<std::path::PathB
     picked
 }
 
+/// Run a clipboard tool and keep at most 8 KiB of its output, however much it prints.
+fn read_clipboard_tool(bin: &std::path::Path, args: &[&str]) -> Option<String> {
+    use std::io::Read;
+    let mut child = std::process::Command::new(bin).args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().ok()?;
+    let mut buf = Vec::new();
+    child.stdout.take()?.take(8192).read_to_end(&mut buf).ok()?;
+    // Closing our end of the pipe (above) lets a chatty tool stop; make sure it is gone.
+    let _ = child.kill();
+    let ok = child.wait().map(|s| s.success() || !buf.is_empty()).unwrap_or(false);
+    let text: String = String::from_utf8_lossy(&buf).chars().take(4096).collect();
+    (ok && !text.trim().is_empty()).then_some(text)
+}
+
 fn exec(cmds: Vec<Cmd>, rt: &tokio::runtime::Runtime, tx: &Sender<Msg>, term: &mut Term, app: &mut App) {
     for cmd in cmds {
         match cmd {
@@ -184,13 +197,9 @@ fn exec(cmds: Vec<Cmd>, rt: &tokio::runtime::Runtime, tx: &Sender<Msg>, term: &m
                     for (name, args) in candidates {
                         let Some(bin) = crate::meta::find_tool(name) else { continue };
                         found_tool = true;
-                        let out = std::process::Command::new(bin).args(args).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
-                        if let Ok(o) = out {
-                            if o.status.success() && !o.stdout.is_empty() {
-                                let text: String = String::from_utf8_lossy(&o.stdout).chars().take(4096).collect();
-                                let _ = tx.send(Msg::Clipboard(text));
-                                return;
-                            }
+                        if let Some(text) = read_clipboard_tool(&bin, args) {
+                            let _ = tx.send(Msg::Clipboard(text));
+                            return;
                         }
                     }
                     let msg = if found_tool { "the clipboard has no text" } else { "install wl-clipboard, xclip or xsel, or paste into the window" };

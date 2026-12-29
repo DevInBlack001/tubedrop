@@ -18,6 +18,9 @@ s = M.parseStatus(JSON.stringify({ active: 1, jobs: [{ id: 1, title: '<img src="
 assert(s.jobs[0].title.startsWith('<img src="https://tracker.example/x">'))
 assert(!/[\u0000-\u001f]/.test(s.jobs[0].title)); assert(s.jobs[0].title.length <= 200)
 
+// Bidi overrides and zero-width characters are removed.
+assert.strictEqual(M.clip("a\u202Eb\u200Bc", 50), "abc")
+
 // Hostile numbers are clamped; unknown states fall back to queued.
 s = M.parseStatus('{"active":-5,"jobs":[{"id":1,"title":"x","state":"exploding","percent":1e9,"speed_bps":"NaN","eta_s":-3}]}')
 assert.strictEqual(s.active, 0); assert.strictEqual(s.jobs[0].percent, 100); assert.strictEqual(s.jobs[0].state, "queued"); assert.strictEqual(s.jobs[0].speed, 0)

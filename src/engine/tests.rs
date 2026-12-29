@@ -228,7 +228,7 @@ fn args_ask_yt_dlp_for_the_real_title() {
 #[test]
 fn title_comes_from_the_finished_file_name() {
     use std::path::Path;
-    assert_eq!(title_from_file(Path::new("/d/49 - A Fine Title (Seerah) [MzRX_yCt86Q].mp4")).as_deref(), Some("49 - A Fine Title (Seerah)"));
+    assert_eq!(title_from_file(Path::new("/d/12 - A Fine Title [dQw4w9WgXcQ].mp4")).as_deref(), Some("12 - A Fine Title"));
     assert_eq!(title_from_file(Path::new("/d/No Id Here.webm")).as_deref(), Some("No Id Here"));
     assert_eq!(title_from_file(Path::new("/d/[dQw4w9WgXcQ].mp4")), None);
 }
@@ -244,4 +244,22 @@ async fn restored_jobs_with_url_titles_get_their_name_back() {
         file: Some(dir.path().join("Real Name [dQw4w9WgXcQ].mp4")),
     }]);
     assert_eq!(e.snapshot()[0].title, "Real Name");
+}
+
+#[tokio::test]
+async fn restore_drops_tampered_jobs() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    let mk = |url: &str, dest: &str| Job {
+        id: JobId(5), title: "t\u{202E}x".into(), url: url.into(), dest: dest.into(), state: JobState::Done, percent: 100.0, speed_bps: 0, eta_s: None, file: None,
+    };
+    e.restore(vec![
+        mk("https://evil.example/payload", dir.path().to_str().unwrap()),
+        mk("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "relative/dir"),
+        mk("https://www.youtube.com/watch?v=dQw4w9WgXcQ", dir.path().to_str().unwrap()),
+    ]);
+    let snap = e.snapshot();
+    assert_eq!(snap.len(), 1);
+    assert_eq!(snap[0].title, "tx");
 }

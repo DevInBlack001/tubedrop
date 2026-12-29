@@ -9,7 +9,7 @@ var MAX_TITLE = 200
 
 function clip(s, n) {
   s = String(s === undefined || s === null ? "" : s)
-  s = s.replace(/[\u0000-\u001f\u007f-\u009f]/g, "")
+  s = s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "")
   return s.length > n ? s.slice(0, n - 1) + "…" : s
 }
 

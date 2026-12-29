@@ -114,6 +114,12 @@ async fn send(w: &mut tokio::net::unix::OwnedWriteHalf, r: &Response) -> bool {
 }
 
 async fn handle(stream: UnixStream, engine: Engine, stop: Arc<tokio::sync::Notify>) {
+    // Defense in depth on top of the 0600 socket: only this user may talk to the daemon.
+    // SAFETY: geteuid never fails.
+    match stream.peer_cred() {
+        Ok(c) if c.uid() == unsafe { libc::geteuid() } => {}
+        _ => return,
+    }
     let (rd, mut wr) = stream.into_split();
     let mut rd = BufReader::new(rd).take(MAX_LINE as u64);
     loop {

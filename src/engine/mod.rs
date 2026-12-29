@@ -87,7 +87,9 @@ impl Engine {
     pub fn restore(&self, jobs: Vec<Job>) {
         {
             let mut slots = self.inner.slots.lock().unwrap();
-            for mut j in jobs.into_iter().take(MAX_JOBS) {
+            // The saved file is only as trustworthy as a file the user can edit: re-check every job.
+            for mut j in jobs.into_iter().filter(|j| crate::url::parse_youtube(&j.url).is_ok() && j.dest.is_absolute()).take(MAX_JOBS) {
+                j.title = crate::meta::clean_title(&j.title);
                 if needs_name(&j) {
                     if let Some(t) = j.file.as_deref().and_then(title_from_file) {
                         j.title = t;

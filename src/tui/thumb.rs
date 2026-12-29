@@ -53,7 +53,13 @@ fn fetch_one(url: &str) -> Option<Thumb> {
 }
 
 pub fn decode(bytes: &[u8]) -> Option<Thumb> {
-    let img = image::load_from_memory(bytes).ok()?;
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(4096);
+    limits.max_image_height = Some(4096);
+    limits.max_alloc = Some(64 * 1024 * 1024);
+    reader.limits(limits);
+    let img = reader.decode().ok()?;
     let small = image::imageops::resize(&img.to_rgb8(), THUMB_W as u32, THUMB_H as u32 * 2, image::imageops::FilterType::Triangle);
     Some(Thumb { w: THUMB_W, px: small.pixels().map(|p| p.0).collect() })
 }
@@ -73,6 +79,14 @@ mod tests {
     #[test]
     fn garbage_bytes_give_no_thumbnail() {
         assert_eq!(decode(b"not an image"), None);
+    }
+
+    #[test]
+    fn oversized_images_are_refused() {
+        let mut buf = Vec::new();
+        let img = image::RgbImage::from_pixel(5000, 8, image::Rgb([1, 2, 3]));
+        image::DynamicImage::ImageRgb8(img).write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png).unwrap();
+        assert_eq!(decode(&buf), None);
     }
 
     #[test]

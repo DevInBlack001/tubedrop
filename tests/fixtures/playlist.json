@@ -1,35 +1,35 @@
 {
  "_type": "playlist",
- "id": "PLa4GKxenTk5W9yl_s2IgSTf4ZbDqHumy1",
- "title": "Seera - Muhammad's (S) Biography",
- "playlist_count": 75,
+ "id": "PLexampleplaylist01",
+ "title": "Example playlist",
+ "playlist_count": 6,
  "entries": [
   {
-   "id": "_V-YNZHyLq0",
-   "title": "00 - Seera Of Muhammad (S) - Introduction",
-   "url": "https://www.youtube.com/watch?v=_V-YNZHyLq0",
-   "duration": 360,
+   "id": "dQw4w9WgXa",
+   "title": "Example video 1",
+   "url": "https://www.youtube.com/watch?v=dQw4w9WgXa",
+   "duration": 301,
    "availability": null
   },
   {
-   "id": "YD8FyKmfhQ0",
-   "title": "01 - Beginning Of The Makkan Civilization (Seerah Of Muhammad S)",
-   "url": "https://www.youtube.com/watch?v=YD8FyKmfhQ0",
-   "duration": 1231,
+   "id": "dQw4w9WgXb",
+   "title": "Example video 2",
+   "url": "https://www.youtube.com/watch?v=dQw4w9WgXb",
+   "duration": 302,
    "availability": null
   },
   {
-   "id": "YtY3zMzAEwU",
-   "title": "02 - The Origin Of Judaism in Arabia (Seerah Of Muhammad S)",
-   "url": "https://www.youtube.com/watch?v=YtY3zMzAEwU",
-   "duration": 1151,
+   "id": "dQw4w9WgXc",
+   "title": "Example video 3",
+   "url": "https://www.youtube.com/watch?v=dQw4w9WgXc",
+   "duration": 303,
    "availability": null
   },
   {
-   "id": "hqfPFvYUDTs",
-   "title": "03 - Dhu Nuwas - King Of Yemen (Seerah Of Muhammad S)",
-   "url": "https://www.youtube.com/watch?v=hqfPFvYUDTs",
-   "duration": 971,
+   "id": "dQw4w9WgXd",
+   "title": "Example video 4",
+   "url": "https://www.youtube.com/watch?v=dQw4w9WgXd",
+   "duration": 304,
    "availability": null
   },
   {
