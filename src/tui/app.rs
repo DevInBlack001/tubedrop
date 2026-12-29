@@ -119,6 +119,10 @@ impl App {
         self.jobs.iter().filter(|j| j.state.is_active()).count()
     }
 
+    pub fn failed_count(&self) -> usize {
+        self.jobs.iter().filter(|j| matches!(j.state, JobState::Failed(_))).count()
+    }
+
     pub fn selected(&self) -> Option<&Job> {
         self.jobs.get(self.cursor)
     }
@@ -291,9 +295,21 @@ impl App {
                     }
                 }
             }
-            KeyCode::Char('r') => {
-                if let Some((id, JobState::Failed(_) | JobState::Cancelled, _)) = sel {
+            KeyCode::Char('r') => match sel {
+                Some((id, JobState::Failed(_) | JobState::Cancelled, _)) => {
+                    self.say("retrying", false);
                     return vec![Cmd::Daemon(Request::Retry { id })];
+                }
+                Some(_) => self.say("only a failed or cancelled download can be retried", true),
+                None => {}
+            },
+            KeyCode::Char('R') => {
+                let n = self.failed_count();
+                if n == 0 {
+                    self.say("no failed downloads to retry", false);
+                } else {
+                    self.say(format!("retrying {n} failed"), false);
+                    return vec![Cmd::Daemon(Request::RetryFailed)];
                 }
             }
             KeyCode::Char('x') => return vec![Cmd::Daemon(Request::ClearFinished)],

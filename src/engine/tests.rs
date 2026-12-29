@@ -263,3 +263,20 @@ async fn restore_drops_tampered_jobs() {
     assert_eq!(snap.len(), 1);
     assert_eq!(snap[0].title, "tx");
 }
+
+#[tokio::test]
+async fn retry_failed_requeues_only_failed_jobs() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, rel, _) = Fake::new(true);
+    let e = Engine::new(1, b);
+    e.enqueue(req(dir.path(), 0)).unwrap();
+    e.enqueue(req(dir.path(), 1)).unwrap();
+    settle().await;
+    rel.notify_one();
+    settle().await;
+    assert_eq!(count(&e, |s| matches!(s, JobState::Failed(_))), 1);
+    assert_eq!(e.retry_failed(), 1);
+    settle().await;
+    assert_eq!(count(&e, |s| matches!(s, JobState::Failed(_))), 0);
+    assert_eq!(e.retry_failed(), 0);
+}

@@ -295,3 +295,48 @@ fn pasted_escape_sequences_never_reach_the_folder_prompt() {
     let Mode::Dest { input, .. } = &a.mode else { panic!() };
     assert_eq!(input, "/tmp/[31mredx");
 }
+
+fn failed_job(id: u64) -> crate::engine::job::Job {
+    use crate::engine::job::{Job, JobId, JobState};
+    Job { id: JobId(id), title: format!("job {id}"), url: String::new(), dest: "/d".into(), state: JobState::Failed("HTTP Error 403: Forbidden".into()), percent: 12.0, speed_bps: 0, eta_s: None, file: None }
+}
+
+#[test]
+fn r_retries_the_selected_failed_download() {
+    let mut a = app();
+    a.jobs = vec![failed_job(7)];
+    let cmds = a.on_key(key(KeyCode::Char('r')));
+    assert_eq!(cmds, vec![Cmd::Daemon(crate::proto::Request::Retry { id: crate::engine::job::JobId(7) })]);
+}
+
+#[test]
+fn r_on_a_running_download_explains_instead_of_retrying() {
+    use crate::engine::job::JobState;
+    let mut a = app();
+    let mut j = failed_job(1);
+    j.state = JobState::Running;
+    a.jobs = vec![j];
+    assert!(a.on_key(key(KeyCode::Char('r'))).is_empty());
+    assert!(a.notice.as_ref().unwrap().error);
+}
+
+#[test]
+fn capital_r_retries_every_failed_download() {
+    let mut a = app();
+    a.jobs = vec![failed_job(1), failed_job(2)];
+    let cmds = a.on_key(key(KeyCode::Char('R')));
+    assert_eq!(cmds, vec![Cmd::Daemon(crate::proto::Request::RetryFailed)]);
+    let mut none = app();
+    assert!(none.on_key(key(KeyCode::Char('R'))).is_empty());
+}
+
+#[test]
+fn footer_offers_retry_when_a_failed_download_is_selected() {
+    let mut a = app();
+    a.jobs = vec![failed_job(1), failed_job(2)];
+    let s = screen(&a, 140, 12);
+    assert!(s.contains("r retry"), "{s}");
+    assert!(s.contains("R retry all 2 failed"), "{s}");
+    let calm = screen(&app(), 140, 12);
+    assert!(!calm.contains("retry"));
+}

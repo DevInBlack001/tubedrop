@@ -105,10 +105,20 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
         let c = if n.error { t.err } else { t.ok };
         f.render_widget(Paragraph::new(Span::styled(format!(" {}", clip(&n.text, area.width as usize - 2)), Style::default().fg(c))), rows[2]);
     }
-    f.render_widget(
-        Paragraph::new(hint(&[("n", "new link"), ("v", "paste clipboard"), ("s", "suggestions"), ("space", "pause"), ("c", "cancel"), ("o", "open"), ("d", "folder"), ("?", "help"), ("q", "quit")], t)),
-        rows[3],
-    );
+    let mut keys: Vec<(String, String)> = Vec::new();
+    // A failed or cancelled download is selected: offer the retry first.
+    if matches!(app.selected().map(|j| &j.state), Some(JobState::Failed(_) | JobState::Cancelled)) {
+        keys.push(("r".into(), "retry".into()));
+    }
+    let failed = app.failed_count();
+    if failed > 0 {
+        keys.push(("R".into(), format!("retry all {failed} failed")));
+    }
+    for (k, d) in [("n", "new link"), ("v", "paste clipboard"), ("s", "suggestions"), ("space", "pause"), ("c", "cancel"), ("o", "open"), ("d", "folder"), ("?", "help"), ("q", "quit")] {
+        keys.push((k.into(), d.into()));
+    }
+    let pairs: Vec<(&str, &str)> = keys.iter().map(|(k, d)| (k.as_str(), d.as_str())).collect();
+    f.render_widget(Paragraph::new(hint(&pairs, t)), rows[3]);
 
     match &app.mode {
         Mode::Jobs => {}
@@ -218,7 +228,7 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
             f.render_widget(Paragraph::new(hint(&[("enter", "read link"), ("esc", "back")], t)), Rect { y: r.y + r.height - 1, height: 1, ..r });
         }
         Mode::Help => {
-            let r = popup(f, area, 60, 17, "Keys", t);
+            let r = popup(f, area, 60, 18, "Keys", t);
             let rows = [
                 ("paste", "any YouTube link, anywhere"),
                 ("n", "type a link"),
@@ -227,7 +237,8 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
                 ("j / k", "move"),
                 ("space", "pause or resume"),
                 ("c", "cancel"),
-                ("r", "retry a failed job"),
+                ("r", "retry the selected failed download"),
+                ("R", "retry every failed download"),
                 ("x", "clear finished jobs"),
                 ("o", "open the folder"),
                 ("d", "choose the download folder"),

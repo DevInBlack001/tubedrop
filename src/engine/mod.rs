@@ -201,6 +201,15 @@ impl Engine {
         self.schedule();
     }
 
+    /// Queue every failed job again; returns how many were retried.
+    pub fn retry_failed(&self) -> usize {
+        let ids: Vec<JobId> = self.inner.slots.lock().unwrap().iter().filter(|s| matches!(s.job.state, JobState::Failed(_))).map(|s| s.job.id).collect();
+        for id in &ids {
+            self.retry(*id);
+        }
+        ids.len()
+    }
+
     /// Remove every finished job from the list.
     pub fn clear_finished(&self) {
         let gone: Vec<JobId> = {

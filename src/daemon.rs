@@ -186,6 +186,10 @@ async fn handle(stream: UnixStream, engine: Engine, stop: Arc<tokio::sync::Notif
                 engine.retry(id);
                 Response::Ok { id: None }
             }
+            Request::RetryFailed => {
+                engine.retry_failed();
+                Response::Ok { id: None }
+            }
             Request::ClearFinished => {
                 engine.clear_finished();
                 Response::Ok { id: None }

@@ -21,6 +21,8 @@ pub enum Request {
     Cancel { id: JobId },
     Retry { id: JobId },
     ClearFinished,
+    /// Queue every failed download again.
+    RetryFailed,
     SetCap { cap: usize },
     /// Save the queue and exit; unfinished jobs resume as queued next time.
     Shutdown,
