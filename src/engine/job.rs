@@ -47,6 +47,7 @@ pub struct JobRequest {
 pub enum EnqueueError {
     BadUrl,
     BadDest(String),
+    Duplicate,
 }
 
 impl std::fmt::Display for EnqueueError {
@@ -54,6 +55,7 @@ impl std::fmt::Display for EnqueueError {
         match self {
             EnqueueError::BadUrl => f.write_str("not a YouTube link"),
             EnqueueError::BadDest(why) => write!(f, "cannot use that folder: {why}"),
+            EnqueueError::Duplicate => f.write_str("already in the queue for that folder"),
         }
     }
 }

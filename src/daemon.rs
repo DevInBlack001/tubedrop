@@ -28,11 +28,11 @@ pub fn bind(path: &Path) -> Result<UnixListener, String> {
         }
         let _ = std::fs::remove_file(path);
     }
-    // SAFETY: umask only changes this process's file creation mask.
-    let old = unsafe { libc::umask(0o177) };
-    let l = UnixListener::bind(path);
-    unsafe { libc::umask(old) };
-    l.map_err(|e| format!("cannot bind {}: {e}", path.display()))
+    // The socket lives in the user's private runtime directory; tighten its own mode at once.
+    let l = UnixListener::bind(path).map_err(|e| format!("cannot bind {}: {e}", path.display()))?;
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(|e| format!("cannot protect {}: {e}", path.display()))?;
+    Ok(l)
 }
 
 pub async fn run() -> Result<(), String> {

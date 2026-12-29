@@ -78,10 +78,6 @@ struct Raw {
     entries: Option<Vec<Option<RawEntry>>>,
 }
 
-fn thumbnail_ok(u: &str) -> bool {
-    u.len() <= 512 && u.starts_with("https://i.ytimg.com/")
-}
-
 pub fn parse(json: &[u8]) -> Result<Meta, MetaError> {
     if json.len() > MAX_OUTPUT {
         return Err(MetaError::TooLarge);
@@ -104,9 +100,14 @@ pub fn parse(json: &[u8]) -> Result<Meta, MetaError> {
         Ok(Meta { title, thumbnail: thumb, entries, is_playlist: true })
     } else {
         let id = raw.id.filter(|id| video_url(id).is_some()).ok_or(MetaError::Parse)?;
+        // yt-dlp's own thumbnail is often WebP (decoded in the TUI); the stable JPEG is the fallback.
         let thumbnail = raw.thumbnail.filter(|t| thumbnail_ok(t)).or_else(|| thumb_for(&id));
         Ok(Meta { title, thumbnail, entries: Vec::new(), is_playlist: false })
     }
+}
+
+fn thumbnail_ok(u: &str) -> bool {
+    u.len() <= 512 && u.starts_with("https://i.ytimg.com/")
 }
 
 /// The stable YouTube thumbnail URL for a video id.
@@ -122,7 +123,12 @@ pub fn find_tool(name: &str) -> Option<std::path::PathBuf> {
             return Some(p);
         }
     }
-    ["/usr/bin", "/usr/local/bin", "/bin"].iter().map(|d| std::path::Path::new(d).join(name)).find(|p| p.is_file())
+    let mut dirs: Vec<std::path::PathBuf> = ["/usr/bin", "/usr/local/bin", "/bin"].iter().map(std::path::PathBuf::from).collect();
+    if let Some(h) = crate::paths::home() {
+        dirs.push(h.join(".local/bin"));
+        dirs.push(h.join(".cargo/bin"));
+    }
+    dirs.into_iter().map(|d| d.join(name)).find(|p| p.is_file())
 }
 
 pub async fn fetch(target: &YtTarget) -> Result<Meta, MetaError> {

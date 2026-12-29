@@ -6,6 +6,7 @@ mod meta;
 mod paths;
 mod proto;
 mod state;
+mod tui;
 mod url;
 
 use proto::{Request, Response};
@@ -78,7 +79,12 @@ fn main() {
                 }
             }
         }
-        None => eprintln!("[tubedrop] the interface is not built yet; try 'tubedrop --help'"),
+        None => {
+            if let Err(e) = tui::run() {
+                eprintln!("[tubedrop] {e}");
+                std::process::exit(1);
+            }
+        }
         Some(other) => {
             eprintln!("[tubedrop] unknown command '{}'; try --help", meta::clean_title(other));
             std::process::exit(2);

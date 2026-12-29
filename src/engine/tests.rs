@@ -194,3 +194,24 @@ fn args_end_with_double_dash_then_url() {
     assert_eq!(a[a.len() - 2], "--");
     assert!(a.contains(&"--progress".to_string()));
 }
+
+#[tokio::test]
+async fn refuses_a_video_already_active_for_the_same_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let (b, rel, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    let a = e.enqueue(req(dir.path(), 0)).unwrap();
+    // Same video, tracking parameters and all, same folder: refused.
+    let mut dup = req(dir.path(), 0);
+    dup.url.push_str("&pp=abc&si=xyz");
+    assert_eq!(e.enqueue(dup.clone()), Err(EnqueueError::Duplicate));
+    // Same video to another folder is fine.
+    assert!(e.enqueue(req(other.path(), 0)).is_ok());
+    // Once the first one is finished the video may be queued again.
+    settle().await;
+    rel.notify_one();
+    settle().await;
+    assert_eq!(e.snapshot().iter().find(|j| j.id == a).unwrap().state, JobState::Done);
+    assert!(e.enqueue(dup).is_ok());
+}

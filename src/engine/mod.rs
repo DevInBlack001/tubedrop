@@ -81,15 +81,13 @@ impl Engine {
     }
 
     pub fn enqueue(&self, req: JobRequest) -> Result<JobId, EnqueueError> {
-        if crate::url::parse_youtube(&req.url).is_err() {
-            return Err(EnqueueError::BadUrl);
-        }
+        let url = crate::url::parse_youtube(&req.url).map_err(|_| EnqueueError::BadUrl)?.canonical();
         let dest = validate_dest(&req.dest).map_err(EnqueueError::BadDest)?;
         let id = JobId(self.inner.next.fetch_add(1, Ordering::SeqCst));
         let job = Job {
             id,
             title: crate::meta::clean_title(&req.title),
-            url: req.url,
+            url,
             dest,
             state: JobState::Queued,
             percent: 0.0,
@@ -99,6 +97,10 @@ impl Engine {
         };
         {
             let mut slots = self.inner.slots.lock().unwrap();
+            // The same video going to the same folder twice would fight over one .part file.
+            if slots.iter().any(|s| s.job.state.is_active() && s.job.url == job.url && s.job.dest == job.dest) {
+                return Err(EnqueueError::Duplicate);
+            }
             if slots.len() >= MAX_JOBS {
                 // Drop the oldest finished job to make room.
                 if let Some(pos) = slots.iter().position(|s| s.job.state.is_finished()) {
