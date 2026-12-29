@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "devinblack001.tubedrop",
   "name": "tubedrop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "DevInBlack001",
   "license": "MIT",
   "description": "Live view of your tubedrop YouTube downloads in the bar. Shows up to 10 concurrent downloads; click opens the tubedrop TUI.",
