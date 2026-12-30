@@ -308,3 +308,113 @@ async fn same_video_in_another_format_is_not_a_duplicate() {
     r.format = Format { quality: Quality::Audio, container: Container::Mp3 };
     assert!(e.enqueue(r).is_ok());
 }
+
+fn done_job(id: u64, dest: &std::path::Path, file: Option<std::path::PathBuf>) -> Job {
+    Job {
+        id: JobId(id),
+        title: format!("t{id}"),
+        url: format!("https://www.youtube.com/watch?v=dQw4w9Wg{id:03}"),
+        dest: dest.to_path_buf(),
+        state: JobState::Done,
+        percent: 100.0,
+        speed_bps: 0,
+        eta_s: None,
+        file,
+        format: Default::default(),
+    }
+}
+
+#[tokio::test]
+async fn remove_drops_a_finished_job_and_keeps_its_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.mp4");
+    std::fs::write(&file, b"x").unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    e.restore(vec![done_job(1, dir.path(), Some(file.clone()))]);
+    let mut rx = e.subscribe();
+    assert!(e.remove(JobId(1)));
+    assert!(e.snapshot().is_empty());
+    assert!(file.exists());
+    assert!(matches!(rx.try_recv(), Ok(Event::Removed(JobId(1)))));
+    assert!(!e.remove(JobId(1)));
+}
+
+#[tokio::test]
+async fn remove_refuses_an_active_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    let a = e.enqueue(req(dir.path(), 0)).unwrap();
+    settle().await;
+    assert!(!e.remove(a));
+    assert_eq!(e.snapshot().len(), 1);
+}
+
+#[tokio::test]
+async fn delete_file_removes_the_file_and_the_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.mp4");
+    std::fs::write(&file, b"x").unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    e.restore(vec![done_job(1, dir.path(), Some(file.clone()))]);
+    assert_eq!(e.delete_file(JobId(1)), Ok(()));
+    assert!(!file.exists());
+    assert!(e.snapshot().is_empty());
+}
+
+#[tokio::test]
+async fn delete_file_tolerates_a_file_that_is_already_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    e.restore(vec![done_job(1, dir.path(), Some(dir.path().join("gone.mp4")))]);
+    assert_eq!(e.delete_file(JobId(1)), Ok(()));
+    assert!(e.snapshot().is_empty());
+}
+
+#[tokio::test]
+async fn delete_file_refuses_paths_outside_the_download_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let outside = other.path().join("precious.txt");
+    std::fs::write(&outside, b"x").unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    e.restore(vec![done_job(1, dir.path(), Some(outside.clone()))]);
+    assert!(e.delete_file(JobId(1)).is_err());
+    assert!(outside.exists());
+    assert_eq!(e.snapshot().len(), 1);
+}
+
+#[tokio::test]
+async fn delete_file_refuses_symlinks_and_directories() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("real.mp4");
+    std::fs::write(&target, b"x").unwrap();
+    let link = dir.path().join("link.mp4");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let sub = dir.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    e.restore(vec![done_job(1, dir.path(), Some(link.clone())), done_job(2, dir.path(), Some(sub.clone()))]);
+    assert!(e.delete_file(JobId(1)).is_err());
+    assert!(e.delete_file(JobId(2)).is_err());
+    assert!(target.exists() && link.exists() && sub.exists());
+}
+
+#[tokio::test]
+async fn delete_file_refuses_a_job_that_is_not_done() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.mp4");
+    std::fs::write(&file, b"x").unwrap();
+    let mut j = done_job(1, dir.path(), Some(file.clone()));
+    j.state = JobState::Failed("boom".into());
+    let (b, _, _) = Fake::new(false);
+    let e = Engine::new(1, b);
+    e.restore(vec![j]);
+    assert!(e.delete_file(JobId(1)).is_err());
+    assert!(file.exists());
+}

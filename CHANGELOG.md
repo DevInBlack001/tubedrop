@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Tidy the list after a download: `del` (or `backspace`) removes the selected finished download from the list and leaves its file alone. `D` deletes the file from disk after a `y` to confirm, then removes the entry. The footer offers both when a finished download is selected.
+- File deletion only touches a regular file inside the download's own folder. Symlinks, directories and paths outside that folder are refused, and a file that is already gone just clears the entry.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

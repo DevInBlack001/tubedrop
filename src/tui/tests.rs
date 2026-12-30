@@ -355,3 +355,76 @@ fn quality_and_type_keys_change_what_is_queued() {
     assert_eq!(reqs[0].format.container, crate::engine::format::Container::Mkv);
     assert_eq!(a.cfg.format, reqs[0].format);
 }
+
+fn done_job(id: u64, file: Option<&str>) -> crate::engine::job::Job {
+    let mut j = failed_job(id);
+    j.state = crate::engine::job::JobState::Done;
+    j.percent = 100.0;
+    j.file = file.map(Into::into);
+    j
+}
+
+#[test]
+fn delete_key_removes_the_selected_finished_download_from_the_list() {
+    let mut a = app();
+    a.jobs = vec![done_job(4, Some("/d/a.mp4"))];
+    let cmds = a.on_key(key(KeyCode::Delete));
+    assert_eq!(cmds, vec![Cmd::Daemon(crate::proto::Request::Remove { id: crate::engine::job::JobId(4) })]);
+    let mut b = app();
+    b.jobs = vec![failed_job(5)];
+    assert_eq!(b.on_key(key(KeyCode::Backspace)), vec![Cmd::Daemon(crate::proto::Request::Remove { id: crate::engine::job::JobId(5) })]);
+}
+
+#[test]
+fn delete_key_leaves_an_active_download_alone() {
+    let mut a = app();
+    let mut j = done_job(1, None);
+    j.state = crate::engine::job::JobState::Running;
+    a.jobs = vec![j];
+    assert!(a.on_key(key(KeyCode::Delete)).is_empty());
+    assert!(a.notice.as_ref().unwrap().error);
+}
+
+#[test]
+fn capital_d_asks_before_deleting_the_file() {
+    let mut a = app();
+    a.jobs = vec![done_job(4, Some("/d/a.mp4"))];
+    assert!(a.on_key(key(KeyCode::Char('D'))).is_empty());
+    assert!(matches!(a.mode, Mode::ConfirmDelete { .. }));
+    assert!(screen(&a, 100, 20).contains("Delete file"));
+    let cmds = a.on_key(key(KeyCode::Char('y')));
+    assert_eq!(cmds, vec![Cmd::Daemon(crate::proto::Request::DeleteFile { id: crate::engine::job::JobId(4) })]);
+    assert!(matches!(a.mode, Mode::Jobs));
+}
+
+#[test]
+fn any_other_key_keeps_the_file() {
+    let mut a = app();
+    a.jobs = vec![done_job(4, Some("/d/a.mp4"))];
+    a.on_key(key(KeyCode::Char('D')));
+    assert!(a.on_key(key(KeyCode::Esc)).is_empty());
+    assert!(matches!(a.mode, Mode::Jobs));
+    assert!(!a.quit);
+}
+
+#[test]
+fn capital_d_needs_a_completed_download_with_a_file() {
+    let mut a = app();
+    a.jobs = vec![failed_job(1)];
+    assert!(a.on_key(key(KeyCode::Char('D'))).is_empty());
+    assert!(matches!(a.mode, Mode::Jobs));
+    assert!(a.notice.as_ref().unwrap().error);
+    let mut b = app();
+    b.jobs = vec![done_job(2, None)];
+    b.on_key(key(KeyCode::Char('D')));
+    assert!(matches!(b.mode, Mode::Jobs));
+}
+
+#[test]
+fn footer_offers_remove_and_delete_for_a_completed_download() {
+    let mut a = app();
+    a.jobs = vec![done_job(1, Some("/d/a.mp4"))];
+    let s = screen(&a, 160, 12);
+    assert!(s.contains("del remove"), "{s}");
+    assert!(s.contains("D delete file"), "{s}");
+}
