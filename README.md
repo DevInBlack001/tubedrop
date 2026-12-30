@@ -59,7 +59,9 @@ Run `tubedrop`, then paste a YouTube link anywhere in the window (or press `n` t
 | `n` / `v` / `s` | type a link / use the clipboard / pick from clipboard history |
 | `j` `k` | move in the jobs list |
 | `space` | pause or resume the selected download |
-| `c` / `x` | cancel / clear finished |
+| `c` / `x` | cancel / clear every finished download from the list |
+| `del` or `backspace` | remove the selected finished download from the list (the file stays) |
+| `D` | delete the selected completed download's file from disk, after a `y` to confirm |
 | `r` / `R` | retry the selected failed download / retry every failed download |
 | `o` | open the download folder in your file manager (`xdg-open`) |
 | `d` | choose the download folder |

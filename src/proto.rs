@@ -27,6 +27,10 @@ pub enum Request {
     Cancel { id: JobId },
     Retry { id: JobId },
     ClearFinished,
+    /// Drop one finished download from the list. The file stays on disk.
+    Remove { id: JobId },
+    /// Delete a finished download's file from disk and drop it from the list.
+    DeleteFile { id: JobId },
     /// Queue every failed download again.
     RetryFailed,
     SetCap { cap: usize },

@@ -213,6 +213,50 @@ impl Engine {
         ids.len()
     }
 
+    /// Drop one finished job from the list; its file is left alone.
+    pub fn remove(&self, id: JobId) -> bool {
+        let removed = {
+            let mut slots = self.inner.slots.lock().unwrap();
+            match slots.iter().position(|s| s.job.id == id && s.job.state.is_finished()) {
+                Some(pos) => {
+                    slots.remove(pos);
+                    true
+                }
+                None => false,
+            }
+        };
+        if removed {
+            let _ = self.inner.events.send(Event::Removed(id));
+        }
+        removed
+    }
+
+    /// Delete a completed download's file, then drop the job from the list.
+    /// Only a regular file inside the job's own folder is ever touched. A file
+    /// that is already gone is not an error: the job is removed either way.
+    pub fn delete_file(&self, id: JobId) -> Result<(), String> {
+        let job = self.inner.slots.lock().unwrap().iter().find(|s| s.job.id == id).map(|s| s.job.clone()).ok_or("that download is no longer in the list")?;
+        if job.state != JobState::Done {
+            return Err("only a completed download has a file to delete".into());
+        }
+        let file = job.file.clone().ok_or("this download has no recorded file")?;
+        match std::fs::symlink_metadata(&file) {
+            Ok(m) if m.file_type().is_file() => {
+                let dest = std::fs::canonicalize(&job.dest).map_err(|e| format!("cannot resolve the download folder ({})", e.kind()))?;
+                let parent = file.parent().and_then(|p| std::fs::canonicalize(p).ok()).ok_or("cannot resolve the file's folder")?;
+                if !parent.starts_with(&dest) {
+                    return Err("the file is outside the download folder, so it was not deleted".into());
+                }
+                std::fs::remove_file(&file).map_err(|e| format!("cannot delete the file ({})", e.kind()))?;
+            }
+            Ok(_) => return Err("the recorded path is not a regular file, so it was not deleted".into()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("cannot read the file ({})", e.kind())),
+        }
+        self.remove(id);
+        Ok(())
+    }
+
     /// Remove every finished job from the list.
     pub fn clear_finished(&self) {
         let gone: Vec<JobId> = {

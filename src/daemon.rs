@@ -190,6 +190,17 @@ async fn handle(stream: UnixStream, engine: Engine, stop: Arc<tokio::sync::Notif
                 engine.retry_failed();
                 Response::Ok { id: None }
             }
+            Request::Remove { id } => {
+                if engine.remove(id) {
+                    Response::Ok { id: None }
+                } else {
+                    Response::Err { msg: "only a finished download can be removed".into() }
+                }
+            }
+            Request::DeleteFile { id } => match engine.delete_file(id) {
+                Ok(()) => Response::Ok { id: None },
+                Err(msg) => Response::Err { msg },
+            },
             Request::ClearFinished => {
                 engine.clear_finished();
                 Response::Ok { id: None }

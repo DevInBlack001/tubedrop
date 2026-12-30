@@ -23,6 +23,8 @@ pub enum Mode {
     Playlist { meta: Meta, checked: Vec<bool>, cursor: usize, range: Option<String> },
     Dest { input: String, back: Box<Mode> },
     Suggest { items: Vec<YtTarget>, cursor: usize },
+    /// Waiting for y/n before deleting a finished download's file.
+    ConfirmDelete { id: JobId, title: String },
     Help,
 }
 
@@ -260,6 +262,13 @@ impl App {
             Mode::Playlist { meta, checked, cursor, range } => self.key_playlist(meta, checked, cursor, range, key),
             Mode::Dest { input, back } => self.key_dest(input, back, key),
             Mode::Suggest { items, cursor } => self.key_suggest(items, cursor, key),
+            Mode::ConfirmDelete { id, title } => {
+                if matches!(key.code, KeyCode::Char('y') | KeyCode::Char('Y')) {
+                    self.say(format!("deleted the file for {title}"), false);
+                    return vec![Cmd::Daemon(Request::DeleteFile { id })];
+                }
+                vec![]
+            }
             Mode::Help => vec![],
         }
     }
@@ -313,6 +322,16 @@ impl App {
                 }
             }
             KeyCode::Char('x') => return vec![Cmd::Daemon(Request::ClearFinished)],
+            KeyCode::Delete | KeyCode::Backspace => match sel {
+                Some((id, st, _)) if st.is_finished() => return vec![Cmd::Daemon(Request::Remove { id })],
+                Some(_) => self.say("cancel it first (c), then remove it", true),
+                None => {}
+            },
+            KeyCode::Char('D') => match self.selected().map(|j| (j.id, j.title.clone(), j.state.clone(), j.file.is_some())) {
+                Some((id, title, JobState::Done, true)) => self.mode = Mode::ConfirmDelete { id, title },
+                Some(_) => self.say("only a completed download has a file to delete", true),
+                None => {}
+            },
             KeyCode::Char('o') => {
                 let dir = sel.map(|s| s.2).unwrap_or_else(|| self.dest.clone());
                 return vec![Cmd::OpenFolder(dir)];

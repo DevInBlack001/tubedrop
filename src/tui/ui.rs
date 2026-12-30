@@ -110,6 +110,14 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
     if matches!(app.selected().map(|j| &j.state), Some(JobState::Failed(_) | JobState::Cancelled)) {
         keys.push(("r".into(), "retry".into()));
     }
+    if let Some(j) = app.selected() {
+        if j.state == JobState::Done && j.file.is_some() {
+            keys.push(("del".into(), "remove".into()));
+            keys.push(("D".into(), "delete file".into()));
+        } else if j.state.is_finished() {
+            keys.push(("del".into(), "remove".into()));
+        }
+    }
     let failed = app.failed_count();
     if failed > 0 {
         keys.push(("R".into(), format!("retry all {failed} failed")));
@@ -228,8 +236,18 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
             f.render_widget(Paragraph::new(lines), Rect { height: r.height.saturating_sub(1), ..r });
             f.render_widget(Paragraph::new(hint(&[("enter", "read link"), ("esc", "back")], t)), Rect { y: r.y + r.height - 1, height: 1, ..r });
         }
+        Mode::ConfirmDelete { title, .. } => {
+            let r = popup(f, area, 64, 7, "Delete file", t);
+            let lines = vec![
+                Line::from(Span::styled(clip(title, r.width as usize), Style::default().fg(t.fg))),
+                Line::from(Span::styled("The file is removed from disk and cannot be recovered.", Style::default().fg(t.warn))),
+                Line::raw(""),
+                hint(&[("y", "delete the file"), ("any other key", "keep it")], t),
+            ];
+            f.render_widget(Paragraph::new(lines), r);
+        }
         Mode::Help => {
-            let r = popup(f, area, 60, 18, "Keys", t);
+            let r = popup(f, area, 60, 20, "Keys", t);
             let rows = [
                 ("paste", "any YouTube link, anywhere"),
                 ("n", "type a link"),
@@ -240,7 +258,9 @@ pub fn draw(f: &mut Frame, app: &App, t: &Theme) {
                 ("c", "cancel"),
                 ("r", "retry the selected failed download"),
                 ("R", "retry every failed download"),
-                ("x", "clear finished jobs"),
+                ("x", "clear all finished jobs"),
+                ("del", "remove the selected one from the list"),
+                ("D", "delete its file from disk (asks first)"),
                 ("o", "open the folder"),
                 ("d", "choose the download folder"),
                 ("q", "quit (downloads keep running)"),
